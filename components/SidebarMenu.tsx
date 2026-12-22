@@ -12,11 +12,12 @@ interface SidebarMenuProps {
 }
 
 const MENU_ITEMS: { key: TabKey; label: string }[] = [
-  { key: 'home', label: 'home' },
-  { key: 'dining', label: 'guide' },
-  { key: 'travel', label: 'places' },
-  { key: 'story', label: 'journal' },
-  { key: 'about', label: 'about' },
+{ key: 'home', label: 'home' },
+{ key: 'works', label: 'works' },
+{ key: 'dining', label: 'guide' },
+{ key: 'travel', label: 'places' },
+{ key: 'story', label: 'journal' },
+{ key: 'about', label: 'about' },
 ];
 
 const SidebarMenu: React.FC<SidebarMenuProps> = ({

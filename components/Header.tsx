@@ -7,42 +7,34 @@ interface HeaderProps {
   onIconClick: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({
-  onOpenMenu,
-  onGoHome,
-  onIconClick,
-}) => {
+const Header: React.FC<HeaderProps> = ({ onOpenMenu, onGoHome, onIconClick }) => {
   return (
-    <header
-      className="text-white shadow-lg sticky top-0 z-30 transition-colors duration-300"
-      style={{ backgroundColor: '#000053' }}
-    >
-      <div className="px-4 h-16 flex items-center justify-between">
-        <button
-          onClick={onOpenMenu}
-          className="p-2 hover:bg-white/10 rounded-full transition-transform active:scale-90 duration-200"
-          aria-label="Open menu"
-        >
-          <Bars3Icon className="w-6 h-6" />
-        </button>
+    <header className="sticky top-0 z-50 h-14 px-5 md:px-8 flex items-center justify-between bg-[#f8f8f6]/90 backdrop-blur-md border-b border-stone-200/70 shrink-0">
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        aria-label="Open menu"
+        className="p-2 -ml-2 text-[#000053] hover:opacity-65 transition-opacity cursor-pointer focus:outline-none"
+      >
+        <Bars3Icon className="w-5 h-5" />
+      </button>
 
-        <button
-          onClick={onGoHome}
-          className="flex flex-col items-center select-none transition-transform active:scale-95 duration-200"
-        >
-          <h1 className="text-xl md:text-2xl font-bold font-serif tracking-wide leading-none text-white">
-            w. folio
-          </h1>
-        </button>
+      <button
+        type="button"
+        onClick={onGoHome}
+        className="font-serif text-lg md:text-xl font-bold tracking-wide text-[#000053] hover:opacity-70 transition-opacity cursor-pointer focus:outline-none"
+      >
+        w. folio
+      </button>
 
-        <button
-          onClick={onIconClick}
-          className="p-2 hover:scale-110 active:scale-90 transition-transform duration-200"
-          aria-label="Brand action"
-        >
-          <BegoniaIcon className="w-6 h-6 text-white" />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onIconClick}
+        aria-label="Icon"
+        className="p-2 -mr-2 text-[#000053] hover:opacity-65 transition-opacity cursor-pointer focus:outline-none"
+      >
+        <BegoniaIcon className="w-5 h-5" />
+      </button>
     </header>
   );
 };

@@ -2,11 +2,13 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GuideEntry, AppSettings, ContentBlock } from './types';
 import { BegoniaIcon } from './components/Icons';
 import { INITIAL_ENTRIES, DINING_SLIDES, TRAVEL_SLIDES, STORY_SLIDES, INITIAL_SETTINGS } from './data/entries';
+import { WORK_PROJECTS } from './data/works';
 import SidebarMenu from './components/SidebarMenu';
 import Header from './components/Header';
 import AboutPage from './pages/AboutPage';
 import HomePage from './pages/HomePage';
 import ListPage from './pages/ListPage';
+import WorksPage from './pages/WorksPage';
 import EntryModal from './components/EntryModal';
 
 const getEntryCoords = (entry: GuideEntry): { lat: number; lng: number } | null => {
@@ -38,6 +40,8 @@ const calculateDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: num
 };
 
 const NAVY = '#000053';
+const VALID_TABS = ['home', 'works', 'dining', 'travel', 'story', 'about'] as const;
+type TabKey = (typeof VALID_TABS)[number];
 
 const escapeRegExp = (str: string) => {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -114,6 +118,13 @@ const collectPreloadUrls = (entries: GuideEntry[], settings: AppSettings): strin
     }
   });
 
+  WORK_PROJECTS.forEach(project => {
+    if (project.coverUrl) urlSet.add(project.coverUrl);
+    project.artifacts.forEach(artifact => {
+      if (artifact.imageUrl) urlSet.add(artifact.imageUrl);
+    });
+  });
+
   [...DINING_SLIDES, ...TRAVEL_SLIDES, ...STORY_SLIDES].forEach(slide => {
     if (slide.image) urlSet.add(slide.image);
   });
@@ -134,7 +145,8 @@ const App: React.FC = () => {
     if (typeof window === 'undefined') return true;
     return new URLSearchParams(window.location.search).get('skip') !== '1';
   });
-  const [activeTab, setActiveTab] = useState<'home' | 'dining' | 'travel' | 'story' | 'about'>('home');
+  const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [guideEntries] = useState<GuideEntry[]>(INITIAL_ENTRIES);
   const [appSettings] = useState<AppSettings>(INITIAL_SETTINGS);
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
@@ -229,16 +241,19 @@ const App: React.FC = () => {
   }, [viewingEntry, lightboxOpen, isClosingEntry]);
 
   useEffect(() => {
-    const handlePopState = () => {
-      const popParams = new URLSearchParams(window.location.search);
-      const tab = popParams.get('tab');
-      const id = popParams.get('id');
+    const syncFromUrl = () => {
+      const currentParams = new URLSearchParams(window.location.search);
+      const tab = currentParams.get('tab');
+      const id = currentParams.get('id');
+      const project = currentParams.get('project');
 
-      if (tab && ['home', 'dining', 'travel', 'story', 'about'].includes(tab)) {
-        setActiveTab(tab as any);
+      if (tab && (VALID_TABS as readonly string[]).includes(tab)) {
+        setActiveTab(tab as TabKey);
       } else {
         setActiveTab('home');
       }
+
+      setActiveProjectId(project);
 
       if (id) {
         const entry = guideEntries.find(e => e.id.toString() === id);
@@ -248,20 +263,11 @@ const App: React.FC = () => {
       }
     };
 
-    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', syncFromUrl);
+    syncFromUrl();
 
     const params = new URLSearchParams(window.location.search);
-    const tab = params.get('tab');
-    const id = params.get('id');
     const skipIntro = params.get('skip') === '1';
-
-    if (tab && ['home', 'dining', 'travel', 'story', 'about'].includes(tab)) {
-      setActiveTab(tab as any);
-    }
-    if (id) {
-      const entry = guideEntries.find(e => e.id.toString() === id);
-      if (entry) setViewingEntry(entry);
-    }
 
     const preloadUrls = collectPreloadUrls(guideEntries, appSettings);
     preloadUrls.forEach(rawUrl => {
@@ -272,7 +278,7 @@ const App: React.FC = () => {
 
     if (skipIntro) {
       setLoading(false);
-      return () => window.removeEventListener('popstate', handlePopState);
+      return () => window.removeEventListener('popstate', syncFromUrl);
     }
 
     const timer = setTimeout(() => {
@@ -280,7 +286,7 @@ const App: React.FC = () => {
     }, 4000);
 
     return () => {
-      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('popstate', syncFromUrl);
       clearTimeout(timer);
     };
   }, [guideEntries, appSettings]);
@@ -409,12 +415,50 @@ const App: React.FC = () => {
 
   const handleTabChange = (tab: any) => {
     setActiveTab(tab);
+    setActiveProjectId(null);
     setIsMenuOpen(false);
     resetFilters();
 
     const url = new URL(window.location.href);
     url.searchParams.set('tab', tab);
     url.searchParams.delete('id');
+    url.searchParams.delete('project');
+    window.history.pushState({}, '', url.toString());
+  };
+
+  const handleShareTab = async (tab: string, projectId?: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tab);
+    url.searchParams.delete('id');
+    if (projectId) {
+      url.searchParams.set('project', projectId);
+    } else {
+      url.searchParams.delete('project');
+    }
+    const shareUrl = url.toString();
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `w. folio — ${projectId || tab}`, url: shareUrl });
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        alert('已複製分享連結');
+      }
+    } catch (err) {
+      console.warn('Share warning:', err);
+    }
+  };
+
+  const handleProjectUrlChange = (projectId: string | null) => {
+    setActiveProjectId(projectId);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', 'works');
+    url.searchParams.delete('id');
+    if (projectId) {
+      url.searchParams.set('project', projectId);
+    } else {
+      url.searchParams.delete('project');
+    }
     window.history.pushState({}, '', url.toString());
   };
 
@@ -426,6 +470,7 @@ const App: React.FC = () => {
 
     const url = new URL(window.location.href);
     url.searchParams.set('id', entry.id.toString());
+    url.searchParams.delete('project');
     if (!url.searchParams.has('tab')) {
       url.searchParams.set('tab', activeTab);
     }
@@ -684,10 +729,8 @@ const App: React.FC = () => {
   }, [searchQuery, guideEntries]);
 
   const Footer = () => (
-    <div className="py-12 text-center border-t border-stone-200 mt-auto bg-[#f4f4f4]">
-      <p className="font-serif text-[#000053] font-bold text-lg">w. folio</p>
-      <p className="text-xs text-stone-400 uppercase tracking-widest mt-1">EST. 2005</p>
-      <p className="text-xs text-stone-400 mt-2 font-sans">© 2026 w. folio. All Rights Reserved.</p>
+    <div className="py-6 text-center mt-auto">
+      <p className="text-[11px] text-stone-400 font-sans tracking-wide">© 2026 w. folio. All Rights Reserved.</p>
     </div>
   );
 
@@ -695,7 +738,7 @@ const App: React.FC = () => {
     const shareUrl = `${window.location.origin}${window.location.pathname}?tab=${entry.category}&id=${entry.id}`;
     const shareData = {
       title: `w. folio - ${entry.name}`,
-      text: `推薦你看看這家餐廳：${entry.name}`,
+      text: `推薦你看看這個內容：${entry.name}`,
       url: shareUrl,
     };
 
@@ -704,6 +747,7 @@ const App: React.FC = () => {
         await navigator.share(shareData);
       } else {
         await navigator.clipboard.writeText(shareUrl);
+        alert('已複製分享連結');
       }
     } catch (err) {
       console.warn('Share warning:', err);
@@ -801,6 +845,16 @@ const App: React.FC = () => {
             storyScrollRef={storyScrollRef}
             scrollContainer={scrollContainer}
             onNavigate={handleTabChange}
+            footer={<Footer />}
+          />
+        )}
+
+        {activeTab === 'works' && (
+          <WorksPage
+            getAssetUrl={getAssetUrl}
+            onShareTab={handleShareTab}
+            initialProjectId={activeProjectId}
+            onProjectUrlChange={handleProjectUrlChange}
             footer={<Footer />}
           />
         )}
