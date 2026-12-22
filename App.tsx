@@ -104,7 +104,13 @@ const getEntryPhotos = (entry: GuideEntry): string[] => {
 
 const App: React.FC = () => {
   // App State
-  const [loading, setLoading] = useState(true);
+const [loading, setLoading] = useState(() => {
+  try {
+    return new URLSearchParams(window.location.search).get('skip') !== '1';
+  } catch {
+    return true;
+  }
+});
   const [activeTab, setActiveTab] = useState<'home' | 'dining' | 'travel' | 'story' | 'about'>('home');
   const [guideEntries] = useState<GuideEntry[]>(INITIAL_ENTRIES);
   const [appSettings] = useState<AppSettings>(INITIAL_SETTINGS);
@@ -339,15 +345,61 @@ const App: React.FC = () => {
     }
 
     // 3 Second Loading Screen
-    const timer = setTimeout(() => {
-        setLoading(false);
-    }, 3000);
+    let cancelled = false;
+    const finishLoading = () => {
+      if (!cancelled) setLoading(false);
+    };
+
+    if (params.get('skip') === '1') {
+      finishLoading();
+      return () => {
+        cancelled = true;
+        window.removeEventListener('popstate', handlePopState);
+      };
+    }
+
+    const rawUrls = new Set<string>();
+    guideEntries.forEach((entry) => {
+      if (entry.photoUrl) rawUrls.add(entry.photoUrl);
+      entry.photos?.forEach((p) => {
+        if (p) rawUrls.add(p);
+      });
+    });
+    [...DINING_SLIDES, ...TRAVEL_SLIDES, ...STORY_SLIDES].forEach((s) => {
+      if (s.image) rawUrls.add(s.image);
+    });
+    if (appSettings.aboutCoverImageUrl) rawUrls.add(appSettings.aboutCoverImageUrl);
+    if (appSettings.coverImageUrl) rawUrls.add(appSettings.coverImageUrl);
+
+    const urls = Array.from(rawUrls).map((u) => getAssetUrl(u)).filter(Boolean);
+    const maxTimer = window.setTimeout(finishLoading, 4000);
+
+    if (urls.length === 0) {
+      finishLoading();
+    } else {
+      let settled = 0;
+      const onDone = () => {
+        settled += 1;
+        if (settled >= urls.length) {
+          window.clearTimeout(maxTimer);
+          finishLoading();
+        }
+      };
+      urls.forEach((url) => {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.onload = onDone;
+        img.onerror = onDone;
+        img.src = url;
+      });
+    }
 
     return () => {
-        window.removeEventListener('popstate', handlePopState);
-        clearTimeout(timer);
+      cancelled = true;
+      window.removeEventListener('popstate', handlePopState);
+      window.clearTimeout(maxTimer);
     };
-  }, [guideEntries]);
+  }, [guideEntries, appSettings]);
 
   // Scroll to top when activeTab changes
   useEffect(() => {
