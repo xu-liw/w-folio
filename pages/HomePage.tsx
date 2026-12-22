@@ -59,13 +59,28 @@ const HomePage: React.FC<HomePageProps> = ({
   }, []);
 
   const sphereItems: SphereItem[] = useMemo(() => {
-    const workPool: SphereItem[] = works.map(w => ({
-      id: `home-work-${w.id}`,
-      projectId: `work:${w.id}`,
-      name: w.name,
-      zhTitle: w.zhTitle,
-      imageUrl: w.coverUrl,
-    }));
+    const workPool: SphereItem[] = [];
+    works.forEach(w => {
+      if (w.coverUrl && !w.coverUrl.includes('coming_soon')) {
+        workPool.push({
+          id: `home-work-${w.id}`,
+          projectId: `work:${w.id}`,
+          name: w.name,
+          zhTitle: w.zhTitle,
+          imageUrl: w.coverUrl,
+        });
+      }
+      w.artifacts.forEach(a => {
+        if (!a.category || !a.imageUrl || a.imageUrl.includes('coming_soon')) return;
+        workPool.push({
+          id: `home-work-${w.id}-${a.id}`,
+          projectId: `work:${w.id}`,
+          name: w.name,
+          zhTitle: a.title,
+          imageUrl: a.imageUrl,
+        });
+      });
+    });
 
     const guidePool: SphereItem[] = entries
       .map(entry => {
@@ -81,9 +96,9 @@ const HomePage: React.FC<HomePageProps> = ({
       })
       .filter(item => item.imageUrl && !item.imageUrl.includes('coming_soon'));
 
-    const pickedWorks = shuffleItems(workPool).slice(0, 6);
-    const pickedGuides = shuffleItems(guidePool).slice(0, Math.max(8, 14 - pickedWorks.length));
-    return shuffleItems([...pickedWorks, ...pickedGuides]);
+    const combinedPool = shuffleItems([...workPool, ...guidePool]);
+    const targetCount = Math.min(10, Math.max(6, Math.ceil(combinedPool.length * 0.65)));
+    return combinedPool.slice(0, targetCount);
   }, [works, entries, getEntryPhotos]);
 
   const searchResults = useMemo(() => {
