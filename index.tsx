@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import MaintenanceView from './components/MaintenanceView';
 
-const MAINTENANCE_MODE = true;
+const MAINTENANCE_MODE = false;
 
 const shouldBypassMaintenance = (): boolean => {
   if (!MAINTENANCE_MODE) return true;
