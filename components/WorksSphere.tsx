@@ -72,7 +72,7 @@ const WorksSphere: React.FC<WorksSphereProps> = ({
       if (container) {
         const width = container.clientWidth;
         const height = container.clientHeight;
-        const radius = Math.max(120, Math.min(235, Math.min(width, height) * 0.36));
+        const radius = Math.max(108, Math.min(235, Math.min(width, height) * 0.36));
 
         if (!dragRef.current.active && !pausedRef.current) {
           if (!hoveredRef.current) {
@@ -115,7 +115,7 @@ const WorksSphere: React.FC<WorksSphereProps> = ({
 
           const tx = startTx + (targetTx - startTx) * eased;
           const ty = startTy + (targetTy - startTy) * eased;
-          const scale = (0.85 + (targetScale - 0.85) * eased);
+          const scale = 0.85 + (targetScale - 0.85) * eased;
           const rot = s.rot * (1 - eased);
           const opacity = targetOpacity * fadeIn;
 
@@ -148,9 +148,11 @@ const WorksSphere: React.FC<WorksSphereProps> = ({
 
     const sensitivity = 0.0052;
     rotationRef.current.y += dx * sensitivity;
-    rotationRef.current.x = Math.max(-1.1, Math.min(1.1, rotationRef.current.x - dy * sensitivity));
+    if (e.pointerType === 'mouse') {
+      rotationRef.current.x = Math.max(-1.1, Math.min(1.1, rotationRef.current.x - dy * sensitivity));
+      velocityRef.current.x = -dy * sensitivity * 0.65;
+    }
     velocityRef.current.y = dx * sensitivity * 0.65;
-    velocityRef.current.x = -dy * sensitivity * 0.65;
   };
 
   const handlePointerUp = () => {
@@ -179,7 +181,7 @@ const WorksSphere: React.FC<WorksSphereProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerUp}
-        className="relative isolate z-0 w-full h-[58vh] min-h-[380px] max-h-[600px] select-none touch-none cursor-grab active:cursor-grabbing overflow-hidden"
+        className="relative isolate z-0 w-full h-[46dvh] min-h-[280px] max-h-[420px] md:h-[58dvh] md:min-h-[380px] md:max-h-[600px] select-none touch-pan-y cursor-grab active:cursor-grabbing overflow-hidden"
       >
         {items.map((item, idx) => (
           <button
@@ -211,13 +213,13 @@ const WorksSphere: React.FC<WorksSphereProps> = ({
               onError={e => {
                 (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
               }}
-              className="block w-auto h-auto max-w-[76px] max-h-[76px] md:max-w-[96px] md:max-h-[96px] object-contain"
+              className="block w-auto h-auto max-w-[70px] max-h-[70px] md:max-w-[96px] md:max-h-[96px] object-contain"
             />
           </button>
         ))}
       </div>
 
-      <div className="h-20 shrink-0 flex items-center justify-center px-6 text-center overflow-hidden">
+      <div className="min-h-16 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] shrink-0 flex items-center justify-center px-6 text-center overflow-hidden">
         <div
           key={hoveredItem ? hoveredItem.id : 'idle'}
           style={{ animation: 'wfCaptionRise 320ms cubic-bezier(0.22, 1, 0.36, 1) both' }}
