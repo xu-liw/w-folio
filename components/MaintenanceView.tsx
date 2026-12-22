@@ -13,7 +13,7 @@ const MaintenanceView: React.FC = () => {
       <div className="bg-noise" aria-hidden="true" />
 
       <style>{`
-        @keyframes liweiSlowSpin {
+        @keyframes wfolioSlowSpin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
@@ -26,7 +26,7 @@ const MaintenanceView: React.FC = () => {
             width: 28,
             height: 28,
             fill: 'rgba(255, 255, 255, 0.94)',
-            animation: 'liweiSlowSpin 38s linear infinite',
+            animation: 'wfolioSlowSpin 38s linear infinite',
           }}
           viewBox="0 0 24 24"
           xmlns="http://www.w3.org/2000/svg"
@@ -41,16 +41,16 @@ const MaintenanceView: React.FC = () => {
 
         <p
           style={{
-            fontFamily: "'Playfair Display', serif",
-            fontSize: '11px',
+            fontFamily: "'Fraunces', serif",
+            fontSize: '13px',
             fontWeight: 400,
-            letterSpacing: '0.4em',
-            textIndent: '0.4em',
+            letterSpacing: '0.18em',
+            textIndent: '0.18em',
             color: 'rgba(248, 248, 246, 0.6)',
             marginBottom: '14px',
           }}
         >
-          LIWEI GUIDE
+          w. folio
         </p>
 
         <h1

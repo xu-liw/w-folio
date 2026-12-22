@@ -3,58 +3,70 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>LIWEI GUIDE</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- 1. Standard Favicon (All modern browsers) -->
+    <title>w. folio</title>
+
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000053'%3E%3Ccircle cx='12' cy='12' r='2.5' /%3E%3Cpath d='M12 2C9.5 2 7.5 4 7.5 6.5C7.5 8.5 8.8 10.2 10.5 10.8C10.9 10.9 11.5 11 12 11C12.5 11 13.1 10.9 13.5 10.8C15.2 10.2 16.5 8.5 16.5 6.5C16.5 4 14.5 2 12 2Z' /%3E%3Cpath d='M12 22C14.5 22 16.5 20 16.5 17.5C16.5 15.5 15.2 13.8 13.5 13.2C13.1 13.1 12.5 13 12 13C11.5 13 10.9 13.1 10.5 13.2C8.8 13.8 7.5 15.5 7.5 17.5C7.5 20 9.5 22 12 22Z' /%3E%3Cpath d='M2 12C2 14.5 4 16.5 6.5 16.5C8.5 16.5 10.2 15.2 10.8 13.5C10.9 13.1 11 12.5 11 12C11 11.5 10.9 10.9 10.8 10.5C10.2 8.8 8.5 7.5 6.5 7.5C4 7.5 2 9.5 2 12Z' /%3E%3Cpath d='M22 12C22 9.5 20 7.5 17.5 7.5C15.5 7.5 13.8 8.8 13.2 10.5C13.1 10.9 13 11.5 13 12C13 12.5 13.1 13.1 13.2 13.5C13.8 15.2 15.5 16.5 17.5 16.5C20 16.5 22 14.5 22 12Z' /%3E%3C/svg%3E">
-    
-    <!-- 2. Safari Pinned Tab Icon (Mask Icon - Monochromatic Black) -->
     <link rel="mask-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='12' r='2.5' /%3E%3Cpath d='M12 2C9.5 2 7.5 4 7.5 6.5C7.5 8.5 8.8 10.2 10.5 10.8C10.9 10.9 11.5 11 12 11C12.5 11 13.1 10.9 13.5 10.8C15.2 10.2 16.5 8.5 16.5 6.5C16.5 4 14.5 2 12 2Z' /%3E%3Cpath d='M12 22C14.5 22 16.5 20 16.5 17.5C16.5 15.5 15.2 13.8 13.5 13.2C13.1 13.1 12.5 13 12 13C11.5 13 10.9 13.1 10.5 13.2C8.8 13.8 7.5 15.5 7.5 17.5C7.5 20 9.5 22 12 22Z' /%3E%3Cpath d='M2 12C2 14.5 4 16.5 6.5 16.5C8.5 16.5 10.2 15.2 10.8 13.5C10.9 13.1 11 12.5 11 12C11 11.5 10.9 10.9 10.8 10.5C10.2 8.8 8.5 7.5 6.5 7.5C4 7.5 2 9.5 2 12Z' /%3E%3Cpath d='M22 12C22 9.5 20 7.5 17.5 7.5C15.5 7.5 13.8 8.8 13.2 10.5C13.1 10.9 13 11.5 13 12C13 12.5 13.1 13.1 13.2 13.5C13.8 15.2 15.5 16.5 17.5 16.5C20 16.5 22 14.5 22 12Z' /%3E%3C/svg%3E" color="#000053">
-    
-    <!-- 3. iOS Touch Icon (For Home Screen & Bookmark - Blue Background with White Emblem) -->
-    <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
-    
+    <link rel="apple-touch-icon" sizes="180x180" href="/LIWEI-GUIDE/apple-touch-icon-180x180.png">
+
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#000053">
-    
-    <!-- Google Fonts: Playfair Display (Serif/Titles), Lato (Sans/Body), Noto Serif TC (Chinese Serif) -->
+    <meta name="theme-color" content="#000046">
+
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('wfolio_theme');
+          document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;1,400&family=Noto+Serif+TC:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,400&family=Noto+Serif+TC:wght@300;400;600;700&display=swap" rel="stylesheet">
 
     <style>
       :root {
-        /* English uses Playfair, Chinese falls back to Noto Serif TC */
-        --font-title: 'Playfair Display', 'Noto Serif TC', serif;
-        /* English uses Lato, Chinese falls back to Noto Serif TC (User requested Chinese to be serif) */
-        --font-body: 'Lato', 'Noto Serif TC', sans-serif;
+        --font-title: 'Fraunces', 'Noto Serif TC', serif;
+        --font-body: 'Noto Serif TC', serif;
         --color-navy: #000053;
         --color-gold: #C5A059;
+        --bg-page: #f8f8f6;
+        --text-primary: #000053;
+        --text-body: #2a2a26;
+        --text-muted: rgba(0, 0, 83, 0.56);
+        --noise-opacity: 0.032;
       }
 
-      /* Global Font Settings */
+      [data-theme="dark"] {
+        --bg-page: #000046;
+        --text-primary: #f3f2ed;
+        --text-body: #f3f2ed;
+        --text-muted: rgba(243, 242, 237, 0.62);
+        --noise-opacity: 0.045;
+      }
+
       body {
         font-family: var(--font-body) !important;
+        background-color: var(--bg-page);
+        color: var(--text-body);
+        transition: background-color 0.4s ease, color 0.3s ease;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
       }
-      
+
       h1, h2, h3, h4, h5, h6, .font-serif {
         font-family: var(--font-title) !important;
       }
-      
-      /* Hide scrollbar for clean horizontal scrolling */
-      .no-scrollbar::-webkit-scrollbar {
-        display: none;
-      }
-      .no-scrollbar {
-        -ms-overflow-style: none;
-        scrollbar-width: none;
-      }
 
-      /* Global Noise Texture Overlay */
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
       .bg-noise {
         position: fixed;
         top: 0;
@@ -63,109 +75,36 @@
         height: 100vh;
         pointer-events: none;
         z-index: 50;
-        opacity: 0.04;
+        opacity: var(--noise-opacity);
         background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
       }
 
-      /* Cinematic Ken Burns Effect */
       @keyframes kenBurns {
         0% { transform: scale(1); }
         100% { transform: scale(1.1); }
       }
-      .animate-ken-burns {
-        animation: kenBurns 20s ease-out infinite alternate;
-      }
+      .animate-ken-burns { animation: kenBurns 20s ease-out infinite alternate; }
 
-      /* Animations */
       @keyframes titleReveal {
-        0% {
-          opacity: 0;
-          transform: translateY(20px) scale(0.98);
-          filter: blur(8px);
-        }
-        100% {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-          filter: blur(0);
-        }
+        0% { opacity: 0; transform: translateY(20px) scale(0.98); filter: blur(8px); }
+        100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
       }
-
       @keyframes subtitleReveal {
-        0% {
-          opacity: 0;
-          letter-spacing: 0.1em;
-          transform: translateY(10px);
-        }
-        100% {
-          opacity: 0.8;
-          letter-spacing: 0.25em;
-          transform: translateY(0);
-        }
+        0% { opacity: 0; letter-spacing: 0.1em; transform: translateY(10px); }
+        100% { opacity: 0.8; letter-spacing: 0.25em; transform: translateY(0); }
       }
-
       @keyframes fadeInUp {
-        0% {
-          opacity: 0;
-          transform: translateY(15px);
-        }
-        100% {
-          opacity: 1;
-          transform: translateY(0);
-        }
+        0% { opacity: 0; transform: translateY(15px); }
+        100% { opacity: 1; transform: translateY(0); }
       }
-
       @keyframes modalSlideUp {
-        0% {
-          opacity: 0;
-          transform: translateY(30px) scale(0.98);
-        }
-        100% {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
+        0% { opacity: 0; transform: translateY(30px) scale(0.98); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
       }
-
       @keyframes modalSlideDown {
-        0% {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
-        100% {
-          opacity: 0;
-          transform: translateY(24px) scale(0.98);
-        }
+        0% { opacity: 1; transform: translateY(0) scale(1); }
+        100% { opacity: 0; transform: translateY(24px) scale(0.98); }
       }
-
-      .animate-title-reveal {
-        animation: titleReveal 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-
-      .animate-subtitle-reveal {
-        opacity: 0;
-        animation: subtitleReveal 2s cubic-bezier(0.16, 1, 0.3, 1) 0.6s forwards;
-      }
-
-      .animate-fade-in-up {
-        animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-
-      .animate-modal-enter {
-        animation: modalSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-
-      .animate-modal-exit {
-        animation: modalSlideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-      
-      /* Text Shadow for better contrast on images */
-      .text-shadow {
-        text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-      }
-      
-      .text-shadow-lg {
-        text-shadow: 0 4px 12px rgba(0,0,0,0.6);
-      }
-
       @keyframes lightboxFadeIn {
         0% { opacity: 0; }
         100% { opacity: 1; }
@@ -174,26 +113,20 @@
         0% { opacity: 0; transform: scale(0.95); }
         100% { opacity: 1; transform: scale(1); }
       }
-      .animate-lightbox-fade {
-        animation: lightboxFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-      .animate-lightbox-zoom {
-        animation: lightboxZoomIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
+
+      .animate-title-reveal { animation: titleReveal 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      .animate-subtitle-reveal { opacity: 0; animation: subtitleReveal 2s cubic-bezier(0.16, 1, 0.3, 1) 0.6s forwards; }
+      .animate-fade-in-up { animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      .animate-modal-enter { animation: modalSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      .animate-modal-exit { animation: modalSlideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      .animate-lightbox-fade { animation: lightboxFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      .animate-lightbox-zoom { animation: lightboxZoomIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+      .text-shadow { text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+      .text-shadow-lg { text-shadow: 0 4px 12px rgba(0,0,0,0.6); }
     </style>
-    <script type="importmap">
-    {
-      "imports": {
-        "@google/genai": "https://esm.sh/@google/genai@^1.34.0",
-        "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-        "react/": "https://esm.sh/react@^19.2.3/",
-        "react": "https://esm.sh/react@^19.2.3"
-      }
-    }
-    </script>
-  <link rel="stylesheet" href="/index.css">
-</head>
-  <body class="bg-[#f8f8f6] text-stone-900 h-screen w-screen overflow-hidden selection:bg-[#C5A059] selection:text-white">
+  </head>
+  <body class="h-screen w-screen overflow-hidden selection:bg-[#C5A059] selection:text-white">
     <div id="root" class="h-full w-full"></div>
     <script type="module" src="/index.tsx"></script>
   </body>

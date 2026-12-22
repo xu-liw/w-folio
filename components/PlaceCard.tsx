@@ -52,7 +52,7 @@ const PlaceCard: React.FC<PlaceCardProps> = ({
     
     const shareUrl = `${window.location.origin}${window.location.pathname}?tab=${entry.category}&id=${entry.id}`;
     const shareData = {
-      title: `LIWEI GUIDE - ${entry.name}`,
+      title: `w. folio - ${entry.name}`,
       text: `推薦你看看這家餐廳：${entry.name}`,
       url: shareUrl,
     };
