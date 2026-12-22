@@ -1,35 +1,30 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { GuideEntry, ContentBlock } from '../types';
 import {
-  XMarkIcon,
-  ShareIcon,
+  BegoniaIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  PhotoIcon,
-  BegoniaIcon,
-  MapPinIcon,
-  NavigateIcon,
-  UtensilsIcon,
+  XMarkIcon,
 } from './Icons';
 
 interface EntryModalProps {
-  viewingEntry: GuideEntry;
+  viewingEntry: GuideEntry | null;
   isClosingEntry: boolean;
   closeEntry: () => void;
   handleShareEntry: (entry: GuideEntry) => void;
   entryPhotos: string[];
   activePhotoIndex: number;
-  setActivePhotoIndex: (idx: number) => void;
+  setActivePhotoIndex: React.Dispatch<React.SetStateAction<number>>;
   handlePrevPhoto: (e: React.MouseEvent) => void;
   handleNextPhoto: (e: React.MouseEvent) => void;
   lightboxOpen: boolean;
-  setLightboxOpen: (v: boolean) => void;
+  setLightboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   lightboxPhotoIndex: number;
-  setLightboxPhotoIndex: (idx: number) => void;
+  setLightboxPhotoIndex: React.Dispatch<React.SetStateAction<number>>;
   handlePrevLightboxPhoto: (e: React.MouseEvent) => void;
   handleNextLightboxPhoto: (e: React.MouseEvent) => void;
-  getAssetUrl: (url?: string) => string;
-  renderContentBlocks: (blocks: ContentBlock[]) => React.ReactNode;
+  getAssetUrl: (url: string | undefined) => string;
+  renderContentBlocks: (review: string | ContentBlock[]) => React.ReactNode;
 }
 
 const EntryModal: React.FC<EntryModalProps> = ({
@@ -51,244 +46,245 @@ const EntryModal: React.FC<EntryModalProps> = ({
   getAssetUrl,
   renderContentBlocks,
 }) => {
+  const [entered, setEntered] = useState(false);
+
+  useEffect(() => {
+    if (!viewingEntry) return;
+    setEntered(false);
+    const id = requestAnimationFrame(() => setEntered(true));
+    return () => cancelAnimationFrame(id);
+  }, [viewingEntry]);
+
+  if (!viewingEntry) return null;
+
+  const isVisible = entered && !isClosingEntry;
+  const metaParts = [
+    viewingEntry.category === 'dining'
+      ? 'food'
+      : viewingEntry.category === 'travel'
+      ? 'places'
+      : 'journal',
+    viewingEntry.country,
+    viewingEntry.city,
+  ].filter(Boolean);
+
+  const locationText =
+    viewingEntry.address ||
+    [viewingEntry.city, viewingEntry.country].filter(Boolean).join(' ');
+
   return (
     <>
       <div
-        className={`fixed inset-0 bg-white z-[80] overflow-y-auto ${
-          isClosingEntry ? 'animate-modal-exit pointer-events-none' : 'animate-modal-enter'
+        className={`fixed inset-0 z-[90] bg-[#f8f8f6] overflow-y-auto transition-opacity duration-300 ease-out ${
+          isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
-        onClick={(e) => e.stopPropagation()}
+        onClick={e => e.stopPropagation()}
       >
-        <div className="sticky top-0 bg-white/90 backdrop-blur-md border-b border-stone-100 p-4 flex justify-between items-center z-40 shadow-sm">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={closeEntry}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-stone-600 hover:text-[#000053] hover:bg-stone-100 transition-all active:scale-95 cursor-pointer rounded-full"
-              title="關閉"
-            >
-              <XMarkIcon className="w-5 h-5 transition-transform" />
-              <span className="font-bold text-sm">關閉</span>
-            </button>
-          </div>
-
+        <div className="sticky top-0 z-20 bg-[#f8f8f6]/92 backdrop-blur-md border-b border-stone-200 px-6 md:px-10 py-4 flex items-center justify-between">
           <button
-            onClick={() => handleShareEntry(viewingEntry)}
-            className="flex items-center gap-1 bg-stone-100 hover:bg-stone-200 px-3.5 py-1.5 rounded-full text-stone-600 font-bold text-sm transition-all active:scale-95"
+            type="button"
+            onClick={closeEntry}
+            className="font-sans text-xs uppercase tracking-[0.18em] text-stone-600 hover:text-[#000053] cursor-pointer transition-colors focus:outline-none"
           >
-            <ShareIcon className="w-4 h-4" />
-            分享
+            ← back
+          </button>
+          <button
+            type="button"
+            onClick={() => handleShareEntry(viewingEntry)}
+            className="font-sans text-xs uppercase tracking-[0.18em] text-stone-600 hover:text-[#000053] cursor-pointer transition-colors focus:outline-none"
+          >
+            share
           </button>
         </div>
 
-        <div className="w-full h-64 md:h-[450px] relative isolate overflow-hidden group/modalcover bg-stone-950 select-none z-0">
-          <div className="absolute inset-0 w-full h-full">
-            {entryPhotos.map((photo, index) => (
-              <div
-                key={index}
-                className={`absolute inset-0 transition-all duration-700 ease-out transform ${
-                  index === activePhotoIndex
-                    ? 'opacity-100 scale-100 translate-x-0 cursor-zoom-in'
-                    : 'opacity-0 scale-105 pointer-events-none'
-                }`}
-                onClick={() => {
-                  if (index === activePhotoIndex) {
-                    setLightboxPhotoIndex(activePhotoIndex);
-                    setLightboxOpen(true);
-                  }
-                }}
-              >
-                <img
-                  src={getAssetUrl(photo || '/images/lg/coming_soon.png')}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
-                  }}
-                  className="w-full h-full object-cover"
-                  alt={`${viewingEntry.name} - ${index + 1}`}
-                />
-              </div>
-            ))}
-          </div>
-
-          {entryPhotos.length > 1 && (
-            <>
-              <button
-                onClick={handlePrevPhoto}
-                className="absolute left-4 top-1/2 -translate-y-1/2 z-25 bg-black/40 hover:bg-black/60 text-white p-2.5 rounded-full backdrop-blur-md transition-all active:scale-90 opacity-0 group-hover/modalcover:opacity-100 duration-300 shadow-lg cursor-pointer"
-              >
-                <ChevronLeftIcon className="w-5 h-5" />
-              </button>
-              <button
-                onClick={handleNextPhoto}
-                className="absolute right-4 top-1/2 -translate-y-1/2 z-25 bg-black/40 hover:bg-black/60 text-white p-2.5 rounded-full backdrop-blur-md transition-all active:scale-90 opacity-0 group-hover/modalcover:opacity-100 duration-300 shadow-lg cursor-pointer"
-              >
-                <ChevronRightIcon className="w-5 h-5" />
-              </button>
-
-              <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-25 flex gap-1.5 bg-black/20 backdrop-blur-md px-2.5 py-1.5 rounded-full shadow-lg">
-                {entryPhotos.map((_, index) => (
-                  <button
-                    key={index}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActivePhotoIndex(index);
-                    }}
-                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                      index === activePhotoIndex ? 'w-4 bg-white' : 'w-2 bg-white/40 hover:bg-white/70'
-                    }`}
-                  />
+        <article
+          className={`max-w-3xl mx-auto px-6 md:px-10 pt-10 md:pt-14 pb-16 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isVisible ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'
+          }`}
+        >
+          <header className="mb-8">
+            <p className="font-sans text-[11px] uppercase tracking-[0.2em] text-stone-400 mb-3">
+              {metaParts.join(' · ')}
+            </p>
+            <h1 className="font-serif text-3xl md:text-5xl font-bold text-[#000053] leading-tight">
+              {viewingEntry.name}
+            </h1>
+            {viewingEntry.guideRating > 0 && (
+              <div className="flex items-center gap-1.5 text-[#000053] mt-4">
+                {Array.from({ length: viewingEntry.guideRating }).map((_, i) => (
+                  <BegoniaIcon key={i} className="w-4 h-4 md:w-5 md:h-5" />
                 ))}
               </div>
-            </>
-          )}
+            )}
+          </header>
 
-          <div className="absolute top-4 right-4 z-20 bg-black/50 backdrop-blur-md text-white text-[11px] font-sans px-3 py-1.5 rounded-full flex items-center gap-1.5 pointer-events-none opacity-0 group-hover/modalcover:opacity-100 transition-opacity duration-300 shadow-md">
-            <PhotoIcon className="w-3.5 h-3.5" />
-            <span>點擊看大圖</span>
+          <div className="relative w-full mb-8 bg-stone-100 border border-stone-200/70 overflow-hidden group/modalcover select-none">
+            <button
+              type="button"
+              onClick={() => {
+                setLightboxPhotoIndex(activePhotoIndex);
+                setLightboxOpen(true);
+              }}
+              aria-label="Open full image"
+              className="block w-full cursor-zoom-in focus:outline-none"
+            >
+              <img
+                src={getAssetUrl(entryPhotos[activePhotoIndex] || '/images/lg/coming_soon.png')}
+                referrerPolicy="no-referrer"
+                onError={e => {
+                  (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
+                }}
+                alt={`${viewingEntry.name} - ${activePhotoIndex + 1}`}
+                className="w-full h-auto max-h-[68vh] object-contain mx-auto transition-transform duration-300"
+              />
+            </button>
+
             {entryPhotos.length > 1 && (
-              <span className="opacity-60">
-                ({activePhotoIndex + 1}/{entryPhotos.length})
-              </span>
+              <>
+                <button
+                  type="button"
+                  onClick={handlePrevPhoto}
+                  aria-label="Previous photo"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-10 bg-[#f8f8f6]/85 hover:bg-[#f8f8f6] text-[#000053] p-2 border border-stone-200/80 transition-opacity duration-200 cursor-pointer"
+                >
+                  <ChevronLeftIcon className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextPhoto}
+                  aria-label="Next photo"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-10 bg-[#f8f8f6]/85 hover:bg-[#f8f8f6] text-[#000053] p-2 border border-stone-200/80 transition-opacity duration-200 cursor-pointer"
+                >
+                  <ChevronRightIcon className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-center justify-between px-3 py-2 border-t border-stone-200/70 bg-[#f8f8f6]/90">
+                  <div className="flex gap-1.5">
+                    {entryPhotos.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setActivePhotoIndex(idx);
+                        }}
+                        aria-label={`Photo ${idx + 1}`}
+                        className={`h-1.5 transition-all duration-200 cursor-pointer ${
+                          idx === activePhotoIndex
+                            ? 'w-5 bg-[#000053]'
+                            : 'w-1.5 bg-stone-300 hover:bg-stone-500'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="font-sans text-[10px] tracking-[0.16em] text-stone-400">
+                    {activePhotoIndex + 1} / {entryPhotos.length}
+                  </span>
+                </div>
+              </>
             )}
           </div>
 
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent pointer-events-none z-10" />
-          <div className="absolute bottom-0 left-0 w-full p-6 md:p-10 text-white z-20">
-            <div className="max-w-4xl mx-auto">
-              <div className="flex flex-wrap gap-3 mb-3">
-                {viewingEntry.country && (
-                  <span className="bg-[#000053] px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
-                    {viewingEntry.country}
-                  </span>
-                )}
-                {viewingEntry.city && (
-                  <span className="bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
-                    {viewingEntry.city}
-                  </span>
-                )}
-              </div>
-              <h1 className="text-4xl md:text-5xl font-bold font-serif mb-4 leading-tight text-shadow">
-                {viewingEntry.name}
-              </h1>
-              <div className="flex items-center gap-4 text-sm md:text-base">
-                <div className="flex items-center gap-1 text-white">
-                  {Array.from({ length: viewingEntry.guideRating }).map((_, i) => (
-                    <BegoniaIcon key={i} className="w-5 h-5" />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="max-w-3xl mx-auto px-6 py-10 md:py-16">
-          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-6 mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <MapPinIcon className="w-6 h-6 text-[#000053] mt-1 shrink-0" />
-              <div>
-                <h3 className="font-bold text-stone-800 mb-1">
-                  {viewingEntry.category === 'dining' ? '餐廳資訊' : '位置資訊'}
-                </h3>
-                <p className="text-stone-600">
-                  {viewingEntry.address || `${viewingEntry.city || ''} ${viewingEntry.country || ''}`}
+          {(locationText || viewingEntry.mapLink || viewingEntry.cuisine) && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-y border-stone-200 py-5 mb-10 font-sans text-xs">
+              <div className="space-y-1 min-w-0">
+                <p className="uppercase tracking-[0.18em] text-stone-400">
+                  {viewingEntry.category === 'dining' ? 'location' : 'info'}
                 </p>
+                {viewingEntry.cuisine && (
+                  <p className="text-[#000053] font-medium">{viewingEntry.cuisine}</p>
+                )}
+                {locationText && (
+                  <p className="text-stone-600 leading-relaxed break-words">{locationText}</p>
+                )}
               </div>
+
+              {viewingEntry.mapLink && (
+                <a
+                  href={viewingEntry.mapLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center shrink-0 px-4 py-2 border border-[#000053] text-[#000053] hover:bg-[#000053] hover:text-white uppercase tracking-[0.16em] transition-colors"
+                >
+                  maps ↗
+                </a>
+              )}
             </div>
-            <a
-              href={viewingEntry.mapLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-[#000053] text-white px-5 py-2.5 rounded-full font-bold text-sm hover:bg-[#000053]/80 transition-all active:scale-95 flex items-center justify-center gap-2"
-            >
-              <NavigateIcon className="w-4 h-4" />
-              導航
-            </a>
+          )}
+
+          <div className="blog-content text-stone-700 leading-relaxed">
+            {renderContentBlocks(viewingEntry.guideReview)}
           </div>
 
-          <div className="blog-content">{renderContentBlocks(viewingEntry.guideReview)}</div>
-
-          <div className="mt-16 pt-10 border-t border-stone-200 text-center">
-            <UtensilsIcon className="w-8 h-8 mx-auto text-stone-300 mb-4" />
-            <p className="font-serif text-[#000053] font-bold text-lg">w. folio</p>
-            <p className="text-xs text-stone-400 uppercase tracking-widest mt-1">EST. 2005</p>
-            <p className="text-xs text-stone-400 mt-2 font-sans">© 2026 w. folio. All Rights Reserved.</p>
+          <div className="pt-14 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center">
+            <p className="text-[11px] text-stone-400 font-sans tracking-wide">
+              © 2026 w. folio. All Rights Reserved.
+            </p>
           </div>
-        </div>
+        </article>
       </div>
 
       {lightboxOpen && (
         <div
-          className="fixed inset-0 bg-black/95 backdrop-blur-md z-[100] flex flex-col justify-between items-center select-none animate-lightbox-fade"
+          className="fixed inset-0 z-[110] bg-black/92 backdrop-blur-sm flex flex-col justify-between items-center select-none"
           onClick={() => setLightboxOpen(false)}
         >
-          <div className="w-full p-4 md:p-6 flex justify-between items-center z-[110] relative text-white/90">
-            <div className="font-serif text-sm opacity-75">
-              {viewingEntry.name}{' '}
+          <div className="w-full p-5 flex justify-between items-center text-white/90">
+            <div className="font-sans text-xs tracking-wide truncate pr-4">
+              {viewingEntry.name}
               {entryPhotos.length > 1 && (
-                <span className="ml-2 font-sans bg-white/10 px-2.5 py-1 rounded-full text-xs font-semibold">
+                <span className="ml-2 text-white/50">
                   {lightboxPhotoIndex + 1} / {entryPhotos.length}
                 </span>
               )}
             </div>
             <button
-              onClick={(e) => {
+              type="button"
+              onClick={e => {
                 e.stopPropagation();
                 setLightboxOpen(false);
               }}
-              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center shadow-md border border-white/10 text-white"
+              aria-label="Close lightbox"
+              className="p-2 text-white/80 hover:text-white transition-colors cursor-pointer"
             >
               <XMarkIcon className="w-6 h-6" />
             </button>
           </div>
 
-          <div className="flex-1 w-full flex items-center justify-center relative overflow-hidden px-4 md:px-16 py-8">
+          <div className="flex-1 w-full flex items-center justify-center relative px-4 md:px-14 pb-8">
             {entryPhotos.length > 1 && (
               <button
+                type="button"
                 onClick={handlePrevLightboxPhoto}
-                className="absolute left-4 md:left-8 z-[120] p-3 rounded-full bg-stone-900/60 hover:bg-stone-900/90 text-white border border-white/10 shadow-2xl hover:scale-105 active:scale-90 transition-all cursor-pointer flex items-center justify-center"
+                aria-label="Previous photo"
+                className="absolute left-3 md:left-6 z-10 p-2.5 bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
               >
-                <ChevronLeftIcon className="w-6 h-6" />
+                <ChevronLeftIcon className="w-5 h-5" />
               </button>
             )}
 
-            <div
-              className="max-w-4xl max-h-[75vh] md:max-h-[80vh] flex items-center justify-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img
-                src={getAssetUrl(entryPhotos[lightboxPhotoIndex] || '/images/lg/coming_soon.png')}
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
-                }}
-                className="max-w-full max-h-[75vh] md:max-h-[80vh] rounded-2xl shadow-2xl object-contain animate-lightbox-zoom"
-                alt={`${viewingEntry.name} full view - ${lightboxPhotoIndex + 1}`}
-              />
-            </div>
+            <img
+              src={getAssetUrl(entryPhotos[lightboxPhotoIndex] || '/images/lg/coming_soon.png')}
+              referrerPolicy="no-referrer"
+              onError={e => {
+                (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
+              }}
+              onClick={e => e.stopPropagation()}
+              alt={`${viewingEntry.name} - ${lightboxPhotoIndex + 1}`}
+              className="max-w-full max-h-[78vh] object-contain"
+            />
 
             {entryPhotos.length > 1 && (
               <button
+                type="button"
                 onClick={handleNextLightboxPhoto}
-                className="absolute right-4 md:right-8 z-[120] p-3 rounded-full bg-stone-900/60 hover:bg-stone-900/90 text-white border border-white/10 shadow-2xl hover:scale-105 active:scale-90 transition-all cursor-pointer flex items-center justify-center"
+                aria-label="Next photo"
+                className="absolute right-3 md:right-6 z-10 p-2.5 bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
               >
-                <ChevronRightIcon className="w-6 h-6" />
+                <ChevronRightIcon className="w-5 h-5" />
               </button>
             )}
           </div>
-
-          {entryPhotos.length > 1 && (
-            <div className="pb-6 flex gap-2 z-[110]" onClick={(e) => e.stopPropagation()}>
-              {entryPhotos.map((_, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setLightboxPhotoIndex(idx)}
-                  className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                    idx === lightboxPhotoIndex ? 'w-8 bg-white' : 'w-2 bg-white/30 hover:bg-white/60'
-                  }`}
-                />
-              ))}
-            </div>
-          )}
         </div>
       )}
     </>

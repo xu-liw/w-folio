@@ -57,7 +57,7 @@ export const WORK_PROJECTS: WorkProject[] = [
         id: 'poster',
         title: '宣傳海報',
         category: 'graphic',
-        imageUrl: '/images/works/shengxing-167/poster.jpg',
+        imageUrl: '/images/works/shengxing-167/poster.webp',
       },
     ],
     credits: [
