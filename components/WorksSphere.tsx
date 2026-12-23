@@ -40,7 +40,6 @@ const SPHERE_RADIUS = {
   default: {
     mobile: 128,
     tablet: 132,
-    desktop: 128,
   },
   hero: {
     mobile: 132,
@@ -118,6 +117,8 @@ const rotateAroundAxis = (v: Vec3, axis: Vec3, angle: number): void => {
   v.z = nz;
 };
 
+const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
+
 export const WorksSphere: React.FC<WorksSphereProps> = ({
   items,
   getAssetUrl,
@@ -128,7 +129,7 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const pointsRef = useRef<SpherePoint[]>([]);
-  const radiusRef = useRef(SPHERE_RADIUS[size].desktop);
+  const radiusRef = useRef(isHero ? SPHERE_RADIUS.hero.desktop : 200);
   const introStartRef = useRef<number | null>(null);
   const hoveredRef = useRef<SphereItem | null>(null);
   const pausedRef = useRef(paused);
@@ -174,14 +175,41 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
     const cfg = SPHERE_RADIUS[size];
     const updateSize = () => {
       const vw = window.innerWidth;
-      if (vw < 480) radiusRef.current = cfg.mobile;
-      else if (vw < 768) radiusRef.current = cfg.tablet;
-      else radiusRef.current = cfg.desktop;
+      const vh = window.innerHeight;
+      if (vw < 480) {
+        radiusRef.current = cfg.mobile;
+      } else if (vw < 768) {
+        radiusRef.current = cfg.tablet;
+      } else if (isHero) {
+        radiusRef.current = SPHERE_RADIUS.hero.desktop;
+      } else {
+        radiusRef.current = clamp(Math.round(Math.min(vh * 0.27, vw * 0.22)), 155, 215);
+      }
     };
     updateSize();
     window.addEventListener('resize', updateSize);
     return () => window.removeEventListener('resize', updateSize);
-  }, [size]);
+  }, [size, isHero]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rotY = -e.deltaX * 0.0024 + e.deltaY * 0.0012;
+      const rotX = e.deltaY * 0.0016;
+      const pts = pointsRef.current;
+      for (let i = 0; i < pts.length; i++) {
+        rotateVec(pts[i].current, rotX, rotY);
+      }
+      dragRef.current.vx = clamp(dragRef.current.vx + rotY * 0.25, -0.06, 0.06);
+      dragRef.current.vy = clamp(dragRef.current.vy + rotX * 0.25, -0.06, 0.06);
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
 
   const triggerItem = (item: SphereItem | null | undefined) => {
     if (!item?.onClick) return;
@@ -331,11 +359,11 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
 
   const containerSizeClass = isHero
     ? 'h-[56dvh] min-h-[380px] max-h-[460px] sm:min-h-[390px] md:h-[56dvh] md:min-h-[440px] md:max-h-[490px]'
-    : 'h-[54dvh] min-h-[368px] max-h-[440px] sm:min-h-[380px] md:min-h-[390px] md:max-h-[420px]';
+    : 'h-[54dvh] min-h-[368px] max-h-[440px] sm:min-h-[380px] md:h-[calc(100dvh-230px)] md:min-h-[420px] md:max-h-[600px]';
 
   const imgSizeClass = isHero
     ? 'max-w-[72px] max-h-[72px] sm:max-w-[84px] sm:max-h-[84px] md:max-w-[88px] md:max-h-[88px]'
-    : 'max-w-[72px] max-h-[72px] sm:max-w-[84px] sm:max-h-[84px] md:max-w-[96px] md:max-h-[96px]';
+    : 'max-w-[72px] max-h-[72px] sm:max-w-[84px] sm:max-h-[84px] md:max-w-[92px] md:max-h-[92px]';
 
   return (
     <div className="w-full isolate z-0 flex flex-col items-center select-none pt-0 sm:pt-4 pb-1">

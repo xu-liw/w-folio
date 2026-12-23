@@ -141,4 +141,67 @@ export const WORK_PROJECTS: WorkProject[] = [
     artifacts: [],
     credits: [],
   },
+    {
+    id: 'the-party-lion',
+    number: '05',
+    name: 'The Party Lion',
+    zhTitle: '團康會大獅',
+    date: '2026.6',
+    isGroup: true,
+    myRole: '藝術總監、動畫、後期製作、音效設計',
+    categories: ['video', 'graphic'],
+    coverUrl: '/images/works/the-party-lion/cover.jpg',
+    summary:
+      '《團康會大獅》是課程「燈光、音效技術」期末製作的棚內綜藝節目，全片約 40 分鐘，上架 YouTube 時拆分為上下兩集。團隊在攝影棚內以紙造樹林、滿地楓葉與暖黃光營造野地童軍露營氛圍，並結合四個低門檻團康遊戲與陣營臥底機制，打造適合全年齡觀看、輕鬆好懂的團體競賽。\n\n本次團隊合作專題中，我擔任藝術總監、後期製作，並負責片頭動畫與音效設計。前期與導播、攝影及主持共同規劃視覺與節奏；後期則自行設計多款素材，製作 15 秒的片頭動畫與片中字卡。在保留五個原始標準字的前提下，結合楓葉飛散開場、橘色箭頭貫穿、線圈彈開與徽章砸下震動收尾，同時補上風聲、撞擊聲等環境與轉場音效。\n\n片頭長度最初設定為 20 秒，後來為了讓綜藝節奏更緊湊、減少等待感，決定壓縮至 15 秒並讓各段動態銜接更密。此專案讓我在有限的學生製片條件下，練習同時掌握視覺調性、動態節奏與聲音層次。',
+    videoUrl: 'https://youtu.be/ldzVrdwkdwQ?si=GOOZVvVm43hx_5aC',
+    artifacts: [
+      {
+        id: '1',
+        title: '上集封面',
+        category: 'graphic',
+        imageUrl: '/images/works/the-party-lion/1.webp',
+      },
+      {
+        id: '2',
+        title: '下集封面',
+        category: 'graphic',
+        imageUrl: '/images/works/the-party-lion/2.webp',
+      },
+    ],
+    credits: [
+      { name: '祝濬清', role: '指導老師' },
+      { name: '李奕辰', role: '導播、燈光' },
+      { name: '陳亞實', role: '助理導播、燈光' },
+      { name: '叢盈日', role: '現場指導、攝影、燈光' },
+      { name: '林廷璇、房玉婕', role: '攝影、燈光' },
+      { name: '陳柔伊', role: '主持' },
+      { name: '吳侑璇、李正菊、崔馨予、陳主卉、盧乙德、謝妮霓', role: '節目來賓' },
+    ],
+  },
+    {
+    id: 'midwife',
+    number: '06',
+    name: 'Midwife+',
+    zhTitle: '孕助醫＋',
+    date: '2026.7',
+    isGroup: true,
+    myRole: '網站架設、內容規劃',
+    categories: ['graphic','digital'],
+    coverUrl: '/images/works/midwife/cover.webp',
+    summary:
+      '「孕助醫＋」是我在臺北市立聯合醫院婦幼院區進行公衛實習期間，與夥伴針對醫師與助產師共同照護（醫助共照）理念所製作的多媒體微學習網站。起因是我們在門診第一線觀察到，許多初次懷孕的準媽媽面對生產充滿焦慮，常覺得自己還沒準備好。這份現場觀察直接決定了網站的資訊架構與文案方向：我們捨棄單向宣導的醫療術語，改以傾聽與陪伴的視角拆解知識，讓準父母能依自身步調消化生產選擇。\n\n網站的內容規劃與臨床素材蒐集由組員共同分擔，而我主要負責網站架設，使用 Google AI Studio 協助建置微學習頁面，並部署至 GitHub Pages 上線。\n\n設計過程裡，我把原本偏向衛教海報的資訊轉化為容易閱讀的網頁單元，讓衛教專業與介面編排能彼此配合。這段實習經歷後來也成為我獲得 2026 年臺師大實習故事競賽圖文組第一名作品《媽媽，成為母親的路上》的基礎。',
+    liveUrl: 'https://lianhefuyou.github.io/Midwife-/',
+    allowEmbed: true,
+    artifacts: [
+      {
+        id: '1',
+        title: '《媽媽，成為母親的路上》',
+        category: '',
+        imageUrl: '/images/works/midwife/1.jpg',
+      },
+    ],
+    credits: [
+      { name: '王麗盈、柯子凡、陳薇芹', role: '內容規劃、臨床資料與問卷蒐集' },
+    ],
+  },
 ];
