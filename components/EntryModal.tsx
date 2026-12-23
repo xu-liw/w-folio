@@ -1,210 +1,314 @@
-import React, { useEffect, useState } from 'react';
-import { GuideEntry, ContentBlock } from '../types';
-import {
-  BegoniaIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  XMarkIcon,
-} from './Icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { BegoniaIcon } from './Icons';
 
 interface EntryModalProps {
-  viewingEntry: GuideEntry | null;
-  isClosingEntry: boolean;
-  closeEntry: () => void;
-  handleShareEntry: (entry: GuideEntry) => void;
-  entryPhotos: string[];
-  activePhotoIndex: number;
-  setActivePhotoIndex: React.Dispatch<React.SetStateAction<number>>;
-  handlePrevPhoto: (e: React.MouseEvent) => void;
-  handleNextPhoto: (e: React.MouseEvent) => void;
-  lightboxOpen: boolean;
-  setLightboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  lightboxPhotoIndex: number;
-  setLightboxPhotoIndex: React.Dispatch<React.SetStateAction<number>>;
-  handlePrevLightboxPhoto: (e: React.MouseEvent) => void;
-  handleNextLightboxPhoto: (e: React.MouseEvent) => void;
-  getAssetUrl: (url: string | undefined) => string;
-  renderContentBlocks: (review: string | ContentBlock[]) => React.ReactNode;
+  viewingEntry: any | null;
+  onClose: () => void;
+  getAssetUrl: (path: string) => string;
+  renderContentBlocks?: (blocks: any[]) => React.ReactNode;
 }
 
-const EntryModal: React.FC<EntryModalProps> = ({
+const isPlaceholderImage = (src?: string): boolean => {
+  if (!src) return true;
+  const lower = src.toLowerCase();
+  return (
+    lower.includes('coming-soon') ||
+    lower.includes('coming_soon') ||
+    lower.includes('comingsoon') ||
+    lower.includes('placeholder')
+  );
+};
+
+export const EntryModal: React.FC<EntryModalProps> = ({
   viewingEntry,
-  isClosingEntry,
-  closeEntry,
-  handleShareEntry,
-  entryPhotos,
-  activePhotoIndex,
-  setActivePhotoIndex,
-  handlePrevPhoto,
-  handleNextPhoto,
-  lightboxOpen,
-  setLightboxOpen,
-  lightboxPhotoIndex,
-  setLightboxPhotoIndex,
-  handlePrevLightboxPhoto,
-  handleNextLightboxPhoto,
+  onClose,
   getAssetUrl,
   renderContentBlocks,
 }) => {
-  const [entered, setEntered] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!viewingEntry) return;
-    setEntered(false);
-    const id = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(id);
-  }, [viewingEntry]);
+    if (!viewingEntry) {
+      setVisible(false);
+      return;
+    }
+    setActiveIndex(0);
+    setLightboxOpen(false);
+    setCopied(false);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const raf = requestAnimationFrame(() => {
+      setVisible(true);
+      scrollRef.current?.scrollTo({ top: 0 });
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (lightboxOpen) {
+          setLightboxOpen(false);
+        } else {
+          handleClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [viewingEntry, lightboxOpen]);
+
+  const gallery = useMemo(() => {
+    if (!viewingEntry) return [] as string[];
+    const candidates: string[] = [];
+    const pushIfValid = (val: unknown) => {
+      if (typeof val === 'string' && val.trim()) {
+        const resolved = getAssetUrl(val.trim());
+        if (!candidates.includes(resolved)) {
+          candidates.push(resolved);
+        }
+      } else if (val && typeof val === 'object') {
+        const obj = val as Record<string, unknown>;
+        const nested = obj.src || obj.url || obj.image;
+        if (typeof nested === 'string' && nested.trim()) {
+          const resolved = getAssetUrl(nested.trim());
+          if (!candidates.includes(resolved)) {
+            candidates.push(resolved);
+          }
+        }
+      }
+    };
+
+    pushIfValid(viewingEntry.coverImage || viewingEntry.cover || viewingEntry.image);
+    const list =
+      viewingEntry.gallery ||
+      viewingEntry.images ||
+      viewingEntry.additionalImages ||
+      viewingEntry.photos;
+    if (Array.isArray(list)) {
+      list.forEach(pushIfValid);
+    }
+
+    return candidates.filter((src) => !isPlaceholderImage(src));
+  }, [viewingEntry, getAssetUrl]);
 
   if (!viewingEntry) return null;
 
-  const isVisible = entered && !isClosingEntry;
-  const metaParts = [
-    viewingEntry.category === 'dining'
-      ? 'food'
-      : viewingEntry.category === 'travel'
-      ? 'places'
-      : 'journal',
-    viewingEntry.country,
-    viewingEntry.city,
-  ].filter(Boolean);
+  const handleClose = () => {
+    setVisible(false);
+    setTimeout(() => {
+      onClose();
+    }, 200);
+  };
 
-  const locationText =
-    viewingEntry.address ||
-    [viewingEntry.city, viewingEntry.country].filter(Boolean).join(' ');
+  const handleShare = async () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', 'guide');
+    if (viewingEntry.id) {
+      url.searchParams.set('entry', String(viewingEntry.id));
+    }
+    const shareUrl = url.toString();
 
-  return (
-    <>
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: viewingEntry.name || viewingEntry.title || 'w. folio',
+          url: shareUrl,
+        });
+        return;
+      } catch {
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+    }
+  };
+
+  const currentImage = gallery[activeIndex] || gallery[0] || '';
+  const hasMultiple = gallery.length > 1;
+
+  const goPrev = () => {
+    setActiveIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+  };
+
+  const goNext = () => {
+    setActiveIndex((prev) => (prev + 1) % gallery.length);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!hasMultiple || touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    if (delta > 48) goPrev();
+    if (delta < -48) goNext();
+    touchStartX.current = null;
+  };
+
+  const title = viewingEntry.name || viewingEntry.title || '';
+  const rating = Number(viewingEntry.guideRating || viewingEntry.rating || 0);
+  const country = viewingEntry.country || '';
+  const city = viewingEntry.city || '';
+  const category = viewingEntry.category || viewingEntry.type || '';
+  const address = viewingEntry.address || '';
+  const mapUrl = viewingEntry.mapUrl || viewingEntry.googleMapsUrl || viewingEntry.mapsUrl || '';
+  const date = viewingEntry.date || viewingEntry.visitedDate || '';
+  const review = viewingEntry.review || viewingEntry.description || viewingEntry.summary || '';
+  const blocks = viewingEntry.contentBlocks || viewingEntry.content;
+
+  const metaParts = [category, country, city, date].filter(Boolean);
+
+  const modalNode = (
+    <div
+      className={`fixed inset-0 z-[90] flex flex-col bg-[#f8f8f6] transition-opacity duration-200 ${
+        visible ? 'opacity-100' : 'opacity-0'
+      }`}
+      role="dialog"
+      aria-modal="true"
+    >
       <div
-        className={`fixed inset-0 z-[90] bg-[#f8f8f6] overflow-y-auto transition-opacity duration-300 ease-out ${
-          isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-        onClick={e => e.stopPropagation()}
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto overscroll-contain"
       >
-        <div className="sticky top-0 z-20 bg-[#f8f8f6]/92 backdrop-blur-md border-b border-stone-200 px-6 md:px-10 py-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={closeEntry}
-            className="font-sans text-xs uppercase tracking-[0.18em] text-stone-600 hover:text-[#000053] cursor-pointer transition-colors focus:outline-none"
-          >
-            ← back
-          </button>
-          <button
-            type="button"
-            onClick={() => handleShareEntry(viewingEntry)}
-            className="font-sans text-xs uppercase tracking-[0.18em] text-stone-600 hover:text-[#000053] cursor-pointer transition-colors focus:outline-none"
-          >
-            share
-          </button>
+        <div className="sticky top-0 z-20 bg-[#f8f8f6]/95 backdrop-blur-md border-b border-stone-200/70">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity focus:outline-none"
+            >
+              ← back
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity focus:outline-none"
+            >
+              {copied ? 'copied' : 'share'}
+            </button>
+          </div>
         </div>
 
         <article
-          className={`max-w-3xl mx-auto px-6 md:px-10 pt-10 md:pt-14 pb-16 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isVisible ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'
+          className={`max-w-3xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-16 transition-transform duration-300 ${
+            visible ? 'translate-y-0' : 'translate-y-3'
           }`}
         >
-          <header className="mb-8">
-            <p className="font-sans text-[11px] uppercase tracking-[0.2em] text-stone-400 mb-3">
+          {metaParts.length > 0 && (
+            <p className="text-[11px] tracking-[0.16em] uppercase text-stone-400 mb-3">
               {metaParts.join(' · ')}
             </p>
-            <h1 className="font-serif text-3xl md:text-5xl font-bold text-[#000053] leading-tight">
-              {viewingEntry.name}
-            </h1>
-            {viewingEntry.guideRating > 0 && (
-              <div className="flex items-center gap-1.5 text-[#000053] mt-4">
-                {Array.from({ length: viewingEntry.guideRating }).map((_, i) => (
-                  <BegoniaIcon key={i} className="w-4 h-4 md:w-5 md:h-5" />
-                ))}
+          )}
+
+          <h2 className="font-serif text-3xl sm:text-4xl leading-tight text-[#000053] mb-3 break-words">
+            {title}
+          </h2>
+
+          {rating > 0 && (
+            <div className="flex items-center gap-1.5 mb-7" aria-label={`${rating} stars`}>
+              {Array.from({ length: rating }).map((_, i) => (
+                <BegoniaIcon key={i} className="w-4 h-4 text-[#C5A059]" />
+              ))}
+            </div>
+          )}
+
+          {currentImage ? (
+            <div className="mb-8">
+              <div
+                className="relative w-full aspect-[4/3] bg-stone-200/60 overflow-hidden cursor-zoom-in select-none"
+                onClick={() => setLightboxOpen(true)}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+              >
+                <img
+                  src={currentImage}
+                  alt={title}
+                  draggable={false}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onDragStart={(e) => e.preventDefault()}
+                  className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.02] select-none"
+                />
               </div>
-            )}
-          </header>
 
-          <div className="relative w-full mb-8 bg-stone-100 border border-stone-200/70 overflow-hidden group/modalcover select-none">
-            <button
-              type="button"
-              onClick={() => {
-                setLightboxPhotoIndex(activePhotoIndex);
-                setLightboxOpen(true);
-              }}
-              aria-label="Open full image"
-              className="block w-full cursor-zoom-in focus:outline-none"
-            >
-              <img
-                src={getAssetUrl(entryPhotos[activePhotoIndex] || '/images/lg/coming_soon.png')}
-                referrerPolicy="no-referrer"
-                onError={e => {
-                  (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
-                }}
-                alt={`${viewingEntry.name} - ${activePhotoIndex + 1}`}
-                className="w-full h-auto max-h-[68vh] object-contain mx-auto transition-transform duration-300"
-              />
-            </button>
-
-            {entryPhotos.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={handlePrevPhoto}
-                  aria-label="Previous photo"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 z-10 bg-[#f8f8f6]/85 hover:bg-[#f8f8f6] text-[#000053] p-2 border border-stone-200/80 transition-opacity duration-200 cursor-pointer"
-                >
-                  <ChevronLeftIcon className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextPhoto}
-                  aria-label="Next photo"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 z-10 bg-[#f8f8f6]/85 hover:bg-[#f8f8f6] text-[#000053] p-2 border border-stone-200/80 transition-opacity duration-200 cursor-pointer"
-                >
-                  <ChevronRightIcon className="w-4 h-4" />
-                </button>
-
-                <div className="flex items-center justify-between px-3 py-2 border-t border-stone-200/70 bg-[#f8f8f6]/90">
-                  <div className="flex gap-1.5">
-                    {entryPhotos.map((_, idx) => (
+              {hasMultiple && (
+                <div className="mt-3 flex items-center justify-between gap-4">
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity px-1 py-1"
+                  >
+                    ← prev
+                  </button>
+                  <div className="flex items-center gap-2 overflow-x-auto py-1">
+                    {gallery.map((imgSrc, idx) => (
                       <button
-                        key={idx}
+                        key={imgSrc}
                         type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          setActivePhotoIndex(idx);
-                        }}
+                        onClick={() => setActiveIndex(idx)}
                         aria-label={`Photo ${idx + 1}`}
-                        className={`h-1.5 transition-all duration-200 cursor-pointer ${
-                          idx === activePhotoIndex
-                            ? 'w-5 bg-[#000053]'
-                            : 'w-1.5 bg-stone-300 hover:bg-stone-500'
+                        className={`w-10 h-8 overflow-hidden shrink-0 border transition-all ${
+                          idx === activeIndex
+                            ? 'border-[#000053] opacity-100'
+                            : 'border-transparent opacity-45 hover:opacity-80'
                         }`}
-                      />
+                      >
+                        <img
+                          src={imgSrc}
+                          alt=""
+                          draggable={false}
+                          onContextMenu={(e) => e.preventDefault()}
+                          onDragStart={(e) => e.preventDefault()}
+                          className="w-full h-full object-cover select-none"
+                        />
+                      </button>
                     ))}
                   </div>
-                  <span className="font-sans text-[10px] tracking-[0.16em] text-stone-400">
-                    {activePhotoIndex + 1} / {entryPhotos.length}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity px-1 py-1"
+                  >
+                    next →
+                  </button>
                 </div>
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          ) : (
+            <div className="w-full aspect-[4/3] bg-gradient-to-br from-[#000053] to-[#111168] flex items-center justify-center mb-8">
+              <span className="text-xs tracking-[0.26em] uppercase text-white/75">
+                COMING SOON
+              </span>
+            </div>
+          )}
 
-          {(locationText || viewingEntry.mapLink || viewingEntry.cuisine) && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-y border-stone-200 py-5 mb-10 font-sans text-xs">
-              <div className="space-y-1 min-w-0">
-                <p className="uppercase tracking-[0.18em] text-stone-400">
-                  {viewingEntry.category === 'dining' ? 'location' : 'info'}
+          {(address || mapUrl) && (
+            <div className="border-y border-stone-200 py-4 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              {address && (
+                <p className="text-sm text-stone-600 leading-relaxed break-words">
+                  {address}
                 </p>
-                {viewingEntry.cuisine && (
-                  <p className="text-[#000053] font-medium">{viewingEntry.cuisine}</p>
-                )}
-                {locationText && (
-                  <p className="text-stone-600 leading-relaxed break-words">{locationText}</p>
-                )}
-              </div>
-
-              {viewingEntry.mapLink && (
+              )}
+              {mapUrl && (
                 <a
-                  href={viewingEntry.mapLink}
+                  href={mapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center shrink-0 px-4 py-2 border border-[#000053] text-[#000053] hover:bg-[#000053] hover:text-white uppercase tracking-[0.16em] transition-colors"
+                  className="text-xs tracking-[0.14em] uppercase text-[#000053] border-b border-[#000053]/40 hover:border-[#000053] pb-0.5 self-start sm:self-center shrink-0 transition-colors"
                 >
                   maps ↗
                 </a>
@@ -212,83 +316,94 @@ const EntryModal: React.FC<EntryModalProps> = ({
             </div>
           )}
 
-          <div className="blog-content text-stone-700 leading-relaxed">
-            {renderContentBlocks(viewingEntry.guideReview)}
-          </div>
+          {Array.isArray(blocks) && blocks.length > 0 && renderContentBlocks ? (
+            <div className="space-y-4 text-[15px] leading-[1.9] text-stone-700 font-serif">
+              {renderContentBlocks(blocks)}
+            </div>
+          ) : review ? (
+            <p className="text-[15px] leading-[1.9] text-stone-700 font-serif whitespace-pre-line">
+              {review}
+            </p>
+          ) : (
+            <p className="text-sm text-stone-400 tracking-[0.06em]">
+              暫無文字紀錄
+            </p>
+          )}
 
-          <div className="pt-14 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center">
-            <p className="text-[11px] text-stone-400 font-sans tracking-wide">
+          <footer className="mt-16 pt-6 border-t border-stone-200/70 text-center">
+            <p className="text-[11px] tracking-[0.08em] text-stone-400">
               © 2026 w. folio. All Rights Reserved.
             </p>
-          </div>
+          </footer>
         </article>
       </div>
 
-      {lightboxOpen && (
+      {lightboxOpen && currentImage && (
         <div
-          className="fixed inset-0 z-[110] bg-black/92 backdrop-blur-sm flex flex-col justify-between items-center select-none"
+          className="fixed inset-0 z-[110] bg-black/92 flex items-center justify-center p-4 sm:p-8"
           onClick={() => setLightboxOpen(false)}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
         >
-          <div className="w-full p-5 flex justify-between items-center text-white/90">
-            <div className="font-sans text-xs tracking-wide truncate pr-4">
-              {viewingEntry.name}
-              {entryPhotos.length > 1 && (
-                <span className="ml-2 text-white/50">
-                  {lightboxPhotoIndex + 1} / {entryPhotos.length}
-                </span>
-              )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxOpen(false);
+            }}
+            className="fixed top-5 right-5 z-[112] text-xs tracking-[0.16em] uppercase text-white/85 hover:text-white px-3 py-2"
+          >
+            close ×
+          </button>
+
+          {hasMultiple && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goPrev();
+                }}
+                className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-[112] text-white/80 hover:text-white text-2xl px-3 py-4"
+                aria-label="Previous image"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goNext();
+                }}
+                className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-[112] text-white/80 hover:text-white text-2xl px-3 py-4"
+                aria-label="Next image"
+              >
+                ›
+              </button>
+            </>
+          )}
+
+          <img
+            src={currentImage}
+            alt={title}
+            draggable={false}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            className="max-w-full max-h-[88dvh] object-contain select-none"
+          />
+
+          {hasMultiple && (
+            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 text-[11px] tracking-[0.18em] text-white/75">
+              {activeIndex + 1} / {gallery.length}
             </div>
-            <button
-              type="button"
-              onClick={e => {
-                e.stopPropagation();
-                setLightboxOpen(false);
-              }}
-              aria-label="Close lightbox"
-              className="p-2 text-white/80 hover:text-white transition-colors cursor-pointer"
-            >
-              <XMarkIcon className="w-6 h-6" />
-            </button>
-          </div>
-
-          <div className="flex-1 w-full flex items-center justify-center relative px-4 md:px-14 pb-8">
-            {entryPhotos.length > 1 && (
-              <button
-                type="button"
-                onClick={handlePrevLightboxPhoto}
-                aria-label="Previous photo"
-                className="absolute left-3 md:left-6 z-10 p-2.5 bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-              >
-                <ChevronLeftIcon className="w-5 h-5" />
-              </button>
-            )}
-
-            <img
-              src={getAssetUrl(entryPhotos[lightboxPhotoIndex] || '/images/lg/coming_soon.png')}
-              referrerPolicy="no-referrer"
-              onError={e => {
-                (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
-              }}
-              onClick={e => e.stopPropagation()}
-              alt={`${viewingEntry.name} - ${lightboxPhotoIndex + 1}`}
-              className="max-w-full max-h-[78vh] object-contain"
-            />
-
-            {entryPhotos.length > 1 && (
-              <button
-                type="button"
-                onClick={handleNextLightboxPhoto}
-                aria-label="Next photo"
-                className="absolute right-3 md:right-6 z-10 p-2.5 bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-              >
-                <ChevronRightIcon className="w-5 h-5" />
-              </button>
-            )}
-          </div>
+          )}
         </div>
       )}
-    </>
+    </div>
   );
+
+  return createPortal(modalNode, document.body);
 };
 
 export default EntryModal;

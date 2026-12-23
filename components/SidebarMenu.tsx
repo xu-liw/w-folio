@@ -1,15 +1,16 @@
-import React from 'react';
-import { LinkItem } from '../types';
-import { XMarkIcon } from './Icons';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+
+type TabKey = 'home' | 'works' | 'guide' | 'about';
 
 interface SidebarMenuProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigate: (tab: 'home' | 'works' | 'guide' | 'about') => void;
-  socialLinks?: LinkItem[];
+  activeTab: TabKey;
+  onNavigate: (tab: TabKey) => void;
 }
 
-const MENU_ITEMS: { key: 'home' | 'works' | 'guide' | 'about'; num: string; label: string }[] = [
+const MENU_ITEMS: Array<{ key: TabKey; num: string; label: string }> = [
   { key: 'home', num: '00', label: 'home' },
   { key: 'works', num: '01', label: 'works' },
   { key: 'guide', num: '02', label: 'guide' },
@@ -17,21 +18,37 @@ const MENU_ITEMS: { key: 'home' | 'works' | 'guide' | 'about'; num: string; labe
 ];
 
 const FIXED_LINKS = [
-  { title: 'YouTube', url: 'https://www.youtube.com/@liwei180' },
-  { title: 'Instagram', url: 'https://www.instagram.com/xu_liw/' },
-  { title: 'Google Maps', url: 'https://maps.app.goo.gl/RrxFB5mu65kwqmY68' },
+  { label: 'YouTube', url: 'https://www.youtube.com/@liwei180' },
+  { label: 'Instagram', url: 'https://www.instagram.com/xu_liw/' },
+  { label: 'Google Maps', url: 'https://maps.app.goo.gl/RrxFB5mu65kwqmY68' },
 ];
 
-const SidebarMenu: React.FC<SidebarMenuProps> = ({
+export const SidebarMenu: React.FC<SidebarMenuProps> = ({
   isOpen,
   onClose,
+  activeTab,
   onNavigate,
 }) => {
-  return (
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  const node = (
     <div
-      className={`fixed inset-0 z-[70] transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[80] transition-opacity duration-200 ${
         isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
+      aria-hidden={!isOpen}
     >
       <div
         className="absolute inset-0 bg-[#000053]/25 backdrop-blur-[2px]"
@@ -39,56 +56,73 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
       />
 
       <aside
-        className={`relative z-10 h-full w-72 max-w-[82vw] bg-[#f8f8f6] border-r border-stone-200 flex flex-col justify-between p-6 md:p-8 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative z-10 h-full w-72 max-w-[82vw] bg-[#f8f8f6] border-r border-stone-200/80 flex flex-col justify-between px-7 py-8 transition-transform duration-300 ease-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div>
-          <div className="flex items-center justify-between pb-6 border-b border-stone-200">
-            <span className="font-serif text-lg font-bold text-[#000053]">w. folio</span>
+          <div className="flex items-center justify-between mb-12">
+            <span className="font-serif text-xl text-[#000053] tracking-tight">
+              w. folio
+            </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close menu"
-              className="p-1 text-stone-500 hover:text-[#000053] transition-colors cursor-pointer focus:outline-none"
+              className="text-xs tracking-[0.14em] uppercase text-stone-500 hover:text-[#000053] py-1 px-1 focus:outline-none"
             >
-              <XMarkIcon className="w-5 h-5" />
+              close ×
             </button>
           </div>
 
-          <nav className="mt-8 space-y-1">
-            {MENU_ITEMS.map(item => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => onNavigate(item.key)}
-                className="w-full py-3 flex items-baseline gap-4 text-left group cursor-pointer focus:outline-none"
-              >
-                <span className="font-sans text-[11px] tracking-[0.16em] text-stone-400">
-                  {item.num}
-                </span>
-                <span className="font-serif text-2xl font-bold text-[#000053] group-hover:text-[#C5A059] transition-colors">
-                  {item.label}
-                </span>
-              </button>
-            ))}
+          <nav className="space-y-4">
+            {MENU_ITEMS.map((item) => {
+              const active = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    onNavigate(item.key);
+                    onClose();
+                  }}
+                  className={`w-full flex items-baseline gap-4 py-1.5 text-left transition-colors focus:outline-none ${
+                    active
+                      ? 'text-[#000053]'
+                      : 'text-stone-400 hover:text-[#000053]'
+                  }`}
+                >
+                  <span className="text-[11px] tracking-[0.16em] text-stone-400">
+                    {item.num}
+                  </span>
+                  <span
+                    className={`font-serif text-2xl leading-none ${
+                      active ? 'underline underline-offset-8 decoration-[#000053]' : ''
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
-        <div className="pt-6 border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
-          <p className="font-sans text-[10px] uppercase tracking-[0.2em] text-stone-400 mb-3">
+        <div className="border-t border-stone-200/80 pt-6">
+          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-3">
             links
           </p>
-          <div className="flex flex-col gap-2">
-            {FIXED_LINKS.map(link => (
+          <div className="space-y-2">
+            {FIXED_LINKS.map((link) => (
               <a
-                key={link.title}
+                key={link.label}
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-sans text-xs text-stone-600 hover:text-[#000053] transition-colors"
+                className="flex items-center justify-between text-xs tracking-[0.06em] text-stone-600 hover:text-[#000053] transition-colors py-1"
               >
-                {link.title} ↗
+                <span>{link.label}</span>
+                <span className="text-stone-400">↗</span>
               </a>
             ))}
           </div>
@@ -96,6 +130,8 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
       </aside>
     </div>
   );
+
+  return createPortal(node, document.body);
 };
 
 export default SidebarMenu;

@@ -1,83 +1,126 @@
 import React from 'react';
-import { AppSettings, ContentBlock } from '../types';
-import { GlobeIcon } from '../components/Icons';
-import { TabKey } from '../components/SidebarMenu';
+
+type TabKey = 'home' | 'works' | 'guide' | 'about';
 
 interface AboutPageProps {
-  appSettings: AppSettings;
-  getAssetUrl: (url?: string) => string;
-  renderContentBlocks: (blocks: ContentBlock[]) => React.ReactNode;
+  appSettings: any;
+  getAssetUrl: (path: string) => string;
+  renderContentBlocks: (blocks: any[]) => React.ReactNode;
   onNavigate: (tab: TabKey) => void;
-  footer: React.ReactNode;
+  footer?: React.ReactNode;
 }
 
-const AboutPage: React.FC<AboutPageProps> = ({
+const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
+  { key: 'home', label: 'home' },
+  { key: 'works', label: 'works' },
+  { key: 'guide', label: 'guide' },
+  { key: 'about', label: 'about' },
+];
+
+const isPlaceholderImage = (src?: string): boolean => {
+  if (!src) return true;
+  const lower = src.toLowerCase();
+  return (
+    lower.includes('coming-soon') ||
+    lower.includes('coming_soon') ||
+    lower.includes('comingsoon') ||
+    lower.includes('placeholder')
+  );
+};
+
+export const AboutPage: React.FC<AboutPageProps> = ({
   appSettings,
   getAssetUrl,
   renderContentBlocks,
   onNavigate,
   footer,
 }) => {
+  const coverRaw = appSettings?.aboutCover || appSettings?.aboutHeroImage || '';
+  const coverSrc = coverRaw ? getAssetUrl(coverRaw) : '';
+  const hasRealCover = !isPlaceholderImage(coverSrc);
+  const updatedDate = appSettings?.aboutUpdatedAt || '2026/12/22';
+
   return (
-    <div key="about" className="animate-fade-in-up flex flex-col min-h-full">
-      <div className="relative w-full h-48 md:h-64 lg:h-80 bg-stone-200 overflow-hidden shrink-0">
-        <img
-          src={getAssetUrl(appSettings.aboutCoverImageUrl || '/images/lg/coming_soon.png')}
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = getAssetUrl('/images/lg/coming_soon.png');
-          }}
-          alt="About Cover"
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
-        <div className="absolute bottom-6 left-6 md:bottom-10 md:left-10 text-white">
-          <h2 className="text-3xl md:text-4xl font-bold font-serif mb-2 text-shadow tracking-widest">
+    <div className="min-h-[calc(100dvh-3.5rem)] bg-[#f8f8f6] flex flex-col">
+      <div className="relative w-full h-44 sm:h-60 overflow-hidden bg-gradient-to-br from-[#000053] via-[#06064a] to-[#0f103f] select-none">
+        {hasRealCover && (
+          <>
+            <img
+              src={coverSrc}
+              alt="about"
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+              className="w-full h-full object-cover select-none"
+            />
+            <div className="absolute inset-0 bg-[#000053]/45" />
+          </>
+        )}
+        <div className="absolute inset-0 max-w-3xl mx-auto px-5 sm:px-8 flex flex-col justify-end pb-7">
+          <h1 className="font-serif text-3xl sm:text-4xl text-white tracking-tight">
             about
-          </h2>
-          <p className="text-white/80 text-sm md:text-base font-serif tracking-[0.2em]">
+          </h1>
+          <p className="text-xs tracking-[0.18em] text-white/75 mt-1">
             w. folio
           </p>
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto p-6 md:p-10 mb-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between border-b border-stone-200 pb-4 mb-8 gap-2">
-          <span className="text-lg font-bold text-[#000053] tracking-widest">
+      <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-16 flex-1">
+        <div className="flex items-baseline justify-between gap-4 border-b border-stone-200/80 pb-4 mb-8 flex-nowrap">
+          <span className="font-serif text-base sm:text-lg tracking-[0.08em] text-[#000053] whitespace-nowrap">
             LIWEI HSU
           </span>
-          <span className="text-sm text-stone-500 font-serif tracking-widest">
-            2026/12/22
+          <span className="text-xs tracking-[0.1em] text-stone-400 whitespace-nowrap shrink-0">
+            {updatedDate}
           </span>
         </div>
 
-        <div className="blog-content mb-10">
-          {renderContentBlocks(appSettings.aboutContent || [])}
+        <div className="font-serif text-[15px] sm:text-base leading-[1.95] text-stone-700 space-y-5">
+          {appSettings?.aboutContent ? (
+            Array.isArray(appSettings.aboutContent) ? (
+              renderContentBlocks(appSettings.aboutContent)
+            ) : (
+              <p className="whitespace-pre-line">{String(appSettings.aboutContent)}</p>
+            )
+          ) : (
+            <p>
+              這裡是 w. folio，用來放我平常做的作品，和一些想留下來的生活紀錄。
+            </p>
+          )}
         </div>
 
-        <div className="pt-8 border-t border-stone-200 text-center">
-          <h3 className="text-lg font-bold text-stone-700 mb-6 font-serif">w. folio</h3>
+        <div className="mt-14 pt-10 border-t border-stone-200/80 flex flex-col items-center gap-6">
+          <p className="font-serif text-lg text-[#000053]">w. folio</p>
 
-          <div className="flex flex-wrap justify-center gap-4 mb-6">
-            <button onClick={() => onNavigate('home')} className="px-5 py-2 rounded-full border border-stone-200 hover:border-[#000053] hover:text-[#000053] text-stone-600 transition-all active:scale-95 font-serif cursor-pointer">home</button>
-            <button onClick={() => onNavigate('dining')} className="px-5 py-2 rounded-full border border-stone-200 hover:border-[#000053] hover:text-[#000053] text-stone-600 transition-all active:scale-95 font-serif cursor-pointer">guide</button>
-            <button onClick={() => onNavigate('travel')} className="px-5 py-2 rounded-full border border-stone-200 hover:border-[#000053] hover:text-[#000053] text-stone-600 transition-all active:scale-95 font-serif cursor-pointer">places</button>
-            <button onClick={() => onNavigate('story')} className="px-5 py-2 rounded-full border border-stone-200 hover:border-[#000053] hover:text-[#000053] text-stone-600 transition-all active:scale-95 font-serif cursor-pointer">journal</button>
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-4">
-            {appSettings.socialLinks?.map((link) => (
-              <a
-                key={link.id}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 px-5 py-3 bg-stone-100 hover:bg-stone-200 rounded-full text-stone-700 font-bold transition-all active:scale-95"
+          <nav
+            aria-label="Footer navigation"
+            className="w-full max-w-sm grid grid-cols-4 gap-2 text-center"
+          >
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => onNavigate(item.key)}
+                className={`text-xs tracking-[0.14em] uppercase py-1 transition-colors focus:outline-none ${
+                  item.key === 'about'
+                    ? 'text-[#000053] underline underline-offset-8 decoration-[#000053]'
+                    : 'text-stone-400 hover:text-[#000053]'
+                }`}
               >
-                <GlobeIcon className="w-4 h-4 text-[#000053]" />
-                {link.label}
-              </a>
+                {item.label}
+              </button>
             ))}
-          </div>
+          </nav>
+
+          <a
+            href="https://maps.app.goo.gl/RrxFB5mu65kwqmY68"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs tracking-[0.14em] uppercase text-[#000053] border-b border-[#000053]/40 hover:border-[#000053] pb-0.5 transition-colors"
+          >
+            Google Maps ↗
+          </a>
         </div>
       </div>
 
