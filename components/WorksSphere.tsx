@@ -14,10 +14,13 @@ interface WorksSphereProps {
   paused?: boolean;
 }
 
-interface SpherePoint {
+interface Vec3 {
   x: number;
   y: number;
   z: number;
+}
+
+interface SpherePoint extends Vec3 {
   scatterX: number;
   scatterY: number;
   scatterZ: number;
@@ -51,13 +54,34 @@ const generatePoints = (count: number): SpherePoint[] => {
   return points;
 };
 
+const rotateVec = (p: Vec3, angleY: number, angleX: number): Vec3 => {
+  let { x, y, z } = p;
+  if (angleY !== 0) {
+    const cosY = Math.cos(angleY);
+    const sinY = Math.sin(angleY);
+    const nx = x * cosY + z * sinY;
+    const nz = -x * sinY + z * cosY;
+    x = nx;
+    z = nz;
+  }
+  if (angleX !== 0) {
+    const cosX = Math.cos(angleX);
+    const sinX = Math.sin(angleX);
+    const ny = y * cosX - z * sinX;
+    const nz = y * sinX + z * cosX;
+    y = ny;
+    z = nz;
+  }
+  return { x, y, z };
+};
+
 export const WorksSphere: React.FC<WorksSphereProps> = ({
   items,
   getAssetUrl,
   paused = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const rotationRef = useRef({ rx: -0.14, ry: 0.25 });
+  const rotatedPointsRef = useRef<Vec3[]>([]);
   const dragRef = useRef({
     active: false,
     moved: false,
@@ -67,7 +91,8 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
     vy: 0,
   });
   const introStartRef = useRef<number | null>(null);
-  const [frame, setFrame] = useState({ rx: -0.14, ry: 0.25, intro: 0 });
+  const [, setTick] = useState(0);
+  const introRef = useRef(0);
   const [radius, setRadius] = useState(112);
   const [hoveredItem, setHoveredItem] = useState<SphereItem | null>(null);
   const [userPaused, setUserPaused] = useState(false);
@@ -78,10 +103,17 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
     [items, failedIds]
   );
 
-  const points = useMemo(
+  const basePoints = useMemo(
     () => generatePoints(visibleItems.length),
     [visibleItems.length]
   );
+
+  useEffect(() => {
+    rotatedPointsRef.current = basePoints.map((pt) =>
+      rotateVec({ x: pt.x, y: pt.y, z: pt.z }, 0.25, -0.14)
+    );
+    introStartRef.current = performance.now();
+  }, [basePoints]);
 
   useEffect(() => {
     const updateSize = () => {
@@ -97,47 +129,43 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
   }, []);
 
   useEffect(() => {
-    introStartRef.current = performance.now();
-  }, [visibleItems.length]);
-
-  useEffect(() => {
     let rafId = 0;
 
-    const tick = (now: number) => {
+    const loop = (now: number) => {
       if (introStartRef.current === null) {
         introStartRef.current = now;
       }
       const elapsed = now - introStartRef.current;
       const rawT = Math.min(1, elapsed / 1150);
-      const easedIntro = 1 - Math.pow(1 - rawT, 3);
+      introRef.current = 1 - Math.pow(1 - rawT, 3);
 
       const dragging = dragRef.current.active;
       const isPaused = paused || userPaused || Boolean(hoveredItem);
 
+      let dY = 0;
+      let dX = 0;
+
       if (!dragging) {
         if (!isPaused) {
-          rotationRef.current.ry += 0.0028;
+          dY += 0.0028;
         }
-        rotationRef.current.ry += dragRef.current.vx;
-        rotationRef.current.rx += dragRef.current.vy;
+        dY += dragRef.current.vx;
+        dX += dragRef.current.vy;
         dragRef.current.vx *= 0.94;
         dragRef.current.vy *= 0.94;
-        rotationRef.current.rx = Math.max(
-          -0.9,
-          Math.min(0.9, rotationRef.current.rx)
+      }
+
+      if (dY !== 0 || dX !== 0) {
+        rotatedPointsRef.current = rotatedPointsRef.current.map((pt) =>
+          rotateVec(pt, dY, dX)
         );
       }
 
-      setFrame({
-        rx: rotationRef.current.rx,
-        ry: rotationRef.current.ry,
-        intro: easedIntro,
-      });
-
-      rafId = requestAnimationFrame(tick);
+      setTick((t) => (t + 1) % 1000000);
+      rafId = requestAnimationFrame(loop);
     };
 
-    rafId = requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
   }, [paused, userPaused, hoveredItem]);
 
@@ -161,26 +189,25 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
     dragRef.current.lastY = e.clientY;
 
     const sens = 0.0065;
-    rotationRef.current.ry += dx * sens;
-    rotationRef.current.rx = Math.max(
-      -0.9,
-      Math.min(0.9, rotationRef.current.rx - dy * sens * 0.65)
+    const dY = dx * sens;
+    const dX = -dy * sens;
+
+    rotatedPointsRef.current = rotatedPointsRef.current.map((pt) =>
+      rotateVec(pt, dY, dX)
     );
-    dragRef.current.vx = dx * sens * 0.35;
-    dragRef.current.vy = -dy * sens * 0.2;
+
+    dragRef.current.vx = dY * 0.35;
+    dragRef.current.vy = dX * 0.35;
   };
 
   const handlePointerUp = () => {
     dragRef.current.active = false;
   };
 
-  const cosX = Math.cos(frame.rx);
-  const sinX = Math.sin(frame.rx);
-  const cosY = Math.cos(frame.ry);
-  const sinY = Math.sin(frame.ry);
+  const intro = introRef.current;
 
   const rendered = visibleItems.map((item, idx) => {
-    const pt = points[idx] || {
+    const base = basePoints[idx] || {
       x: 0,
       y: 0,
       z: 0,
@@ -188,21 +215,18 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
       scatterY: 0,
       scatterZ: 0,
     };
-    const ix = pt.scatterX + (pt.x - pt.scatterX) * frame.intro;
-    const iy = pt.scatterY + (pt.y - pt.scatterY) * frame.intro;
-    const iz = pt.scatterZ + (pt.z - pt.scatterZ) * frame.intro;
+    const rot = rotatedPointsRef.current[idx] || { x: base.x, y: base.y, z: base.z };
 
-    const rx1 = ix * cosY + iz * sinY;
-    const rz1 = -ix * sinY + iz * cosY;
-    const ry2 = iy * cosX - rz1 * sinX;
-    const rz2 = iy * sinX + rz1 * cosX;
+    const ix = base.scatterX + (rot.x - base.scatterX) * intro;
+    const iy = base.scatterY + (rot.y - base.scatterY) * intro;
+    const iz = base.scatterZ + (rot.z - base.scatterZ) * intro;
 
-    const depth = (rz2 + 1) / 2;
+    const depth = (iz + 1) / 2;
     const scale = 0.68 + depth * 0.42;
-    const opacity = (0.34 + depth * 0.66) * Math.min(1, frame.intro * 1.15);
+    const opacity = (0.34 + depth * 0.66) * Math.min(1, intro * 1.15);
     const zIndex = Math.round(depth * 100);
-    const tx = rx1 * radius;
-    const ty = ry2 * radius;
+    const tx = ix * radius;
+    const ty = iy * radius;
     const imgSrc = getAssetUrl ? getAssetUrl(item.src) : item.src;
 
     return {
