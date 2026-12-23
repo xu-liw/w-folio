@@ -13,23 +13,65 @@ import { INITIAL_ENTRIES, INITIAL_SETTINGS } from './data/entries';
 type TabKey = 'home' | 'works' | 'guide' | 'about';
 type ThemeMode = 'light' | 'dark';
 
-const getInitialTheme = (): ThemeMode => {
-  try {
-    const saved = localStorage.getItem('wfolio_theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-  } catch {
-  }
-  return 'light';
-};
-
 const getAssetUrl = (path: string): string => {
   if (!path) return '';
   if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
   const clean = path.replace(/^\/+/, '');
   return `${import.meta.env.BASE_URL}${clean}`;
+};
+
+const parseRouteFromLocation = () => {
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = (params.get('tab') || 'home').toLowerCase();
+  const skipIntro = params.get('skip') === '1';
+  const projectId = params.get('project');
+  const entryId = params.get('entry');
+
+  let tab: TabKey = 'home';
+  let guideFilter: GuideFilterType = 'all';
+
+  if (rawTab === 'works' || projectId) tab = 'works';
+  else if (rawTab === 'about') tab = 'about';
+  else if (rawTab === 'guide') tab = 'guide';
+  else if (rawTab === 'dining' || rawTab === 'food') {
+    tab = 'guide';
+    guideFilter = 'food';
+  } else if (rawTab === 'travel' || rawTab === 'places') {
+    tab = 'guide';
+    guideFilter = 'places';
+  } else if (rawTab === 'story' || rawTab === 'journal') {
+    tab = 'guide';
+    guideFilter = 'journal';
+  }
+
+  return { tab, guideFilter, skipIntro, projectId, entryId };
+};
+
+const buildRouteUrl = (
+  tab: TabKey,
+  projectId?: string | null,
+  entryId?: string | null
+): string => {
+  const url = new URL(window.location.href);
+  url.searchParams.set('tab', tab);
+  url.searchParams.delete('skip');
+  if (projectId) url.searchParams.set('project', projectId);
+  else url.searchParams.delete('project');
+  if (entryId) url.searchParams.set('entry', entryId);
+  else url.searchParams.delete('entry');
+  return url.toString();
+};
+
+const getInitialTheme = (): ThemeMode => {
+  try {
+    const saved = window.localStorage.getItem('wfolio_theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+  }
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
 };
 
 const renderContentBlocks = (blocks: any[]): React.ReactNode => {
@@ -53,22 +95,19 @@ const renderContentBlocks = (blocks: any[]): React.ReactNode => {
         </h3>
       );
     }
-    if (block?.type === 'image' && (block.url || block.src)) {
+    if (block?.type === 'image' && block.src) {
       return (
         <div key={index} className="my-4 overflow-hidden select-none">
           <img
-            src={getAssetUrl(block.url || block.src)}
-            alt={block.caption || block.alt || ''}
+            src={getAssetUrl(block.src)}
+            alt={block.alt || ''}
             draggable={false}
             onContextMenu={(e) => e.preventDefault()}
             onDragStart={(e) => e.preventDefault()}
             className="w-full h-auto object-cover select-none"
           />
           {block.caption && (
-            <p
-              className="text-xs mt-1.5"
-              style={{ color: 'var(--wf-text-subtle)' }}
-            >
+            <p className="text-xs mt-1.5" style={{ color: 'var(--wf-text-subtle)' }}>
               {block.caption}
             </p>
           )}
@@ -95,20 +134,6 @@ const Footer: React.FC = () => (
 );
 
 export function App() {
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem('wfolio_theme', theme);
-    } catch {
-    }
-  }, [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
-
   const guideEntries = useMemo(
     () =>
       INITIAL_ENTRIES.map((e: any) => ({
@@ -131,53 +156,68 @@ export function App() {
     []
   );
 
-  const initialRoute = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    const rawTab = (params.get('tab') || 'home').toLowerCase();
-    const skipIntro = params.get('skip') === '1';
-    const projectId = params.get('project');
-    const entryId = params.get('entry');
+  const initialRoute = useMemo(() => parseRouteFromLocation(), []);
 
-    let tab: TabKey = 'home';
-    let guideFilter: GuideFilterType = 'all';
-
-    if (rawTab === 'works') tab = 'works';
-    else if (rawTab === 'about') tab = 'about';
-    else if (rawTab === 'guide') tab = 'guide';
-    else if (rawTab === 'dining' || rawTab === 'food') {
-      tab = 'guide';
-      guideFilter = 'food';
-    } else if (rawTab === 'travel' || rawTab === 'places') {
-      tab = 'guide';
-      guideFilter = 'places';
-    } else if (rawTab === 'story' || rawTab === 'journal') {
-      tab = 'guide';
-      guideFilter = 'journal';
-    }
-
-    return { tab, guideFilter, skipIntro, projectId, entryId };
-  }, []);
-
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [activeTab, setActiveTab] = useState<TabKey>(initialRoute.tab);
   const [guideInitialFilter, setGuideInitialFilter] = useState<GuideFilterType>(
     initialRoute.guideFilter
   );
-  const [initialProjectId, setInitialProjectId] = useState<string | null>(
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     initialRoute.projectId
   );
+  const [viewingEntry, setViewingEntry] = useState<any | null>(() => {
+    if (!initialRoute.entryId) return null;
+    return (
+      guideEntries.find((e: any) => String(e.id) === String(initialRoute.entryId)) ||
+      null
+    );
+  });
   const [menuOpen, setMenuOpen] = useState(false);
-  const [viewingEntry, setViewingEntry] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(!initialRoute.skipIntro);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const mainScrollRef = useRef<HTMLDivElement>(null);
+  const pushedModalRef = useRef(false);
 
   useEffect(() => {
-    if (initialRoute.entryId) {
-      const found = guideEntries.find(
-        (e: any) => String(e.id) === String(initialRoute.entryId)
-      );
-      if (found) setViewingEntry(found);
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem('wfolio_theme', theme);
+    } catch {
     }
-  }, [initialRoute.entryId, guideEntries]);
+  }, [theme]);
+
+  useEffect(() => {
+    const syncState = () => {
+      const next = parseRouteFromLocation();
+      document.body.style.overflow = '';
+      setMenuOpen(false);
+      setActiveTab(next.tab);
+      setGuideInitialFilter(next.guideFilter);
+      setSelectedProjectId(next.projectId);
+      if (next.entryId) {
+        const found = guideEntries.find(
+          (e: any) => String(e.id) === String(next.entryId)
+        );
+        setViewingEntry(found || null);
+      } else {
+        setViewingEntry(null);
+      }
+      pushedModalRef.current = false;
+    };
+
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        document.body.style.overflow = '';
+      }
+    };
+
+    window.addEventListener('popstate', syncState);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('popstate', syncState);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [guideEntries]);
 
   useEffect(() => {
     if (isLoading) {
@@ -189,10 +229,8 @@ export function App() {
   useEffect(() => {
     const urls = new Set<string>();
     WORK_PROJECTS.forEach((p) => {
-      if (p.coverUrl) urls.add(getAssetUrl(p.coverUrl));
-      (p.artifacts || []).forEach((a) => {
-        if (a.imageUrl) urls.add(getAssetUrl(a.imageUrl));
-      });
+      const src = (p as any).coverUrl || (p as any).coverImage || '';
+      if (src) urls.add(getAssetUrl(src));
     });
     guideEntries.forEach((e: any) => {
       const raw = e.coverImage || e.photoUrl || e.cover || e.image;
@@ -226,26 +264,27 @@ export function App() {
 
   const scrollToTop = useCallback(() => {
     requestAnimationFrame(() => {
-      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
       window.scrollTo({ top: 0, behavior: 'auto' });
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     });
   }, []);
 
   const handleNavigate = useCallback(
     (tab: TabKey) => {
-      setActiveTab(tab);
-      if (tab !== 'works') {
-        setInitialProjectId(null);
-      }
+      setMenuOpen(false);
+      setSelectedProjectId(null);
+      setViewingEntry(null);
+      document.body.style.overflow = '';
       if (tab === 'guide') {
         setGuideInitialFilter('all');
       }
-      setMenuOpen(false);
-      const url = new URL(window.location.href);
-      url.searchParams.set('tab', tab);
-      url.searchParams.delete('project');
-      url.searchParams.delete('entry');
-      window.history.replaceState({}, '', url.toString());
+      setActiveTab(tab);
+
+      const nextUrl = buildRouteUrl(tab, null, null);
+      if (nextUrl !== window.location.href) {
+        window.history.pushState({ tab }, '', nextUrl);
+      }
+      pushedModalRef.current = false;
       scrollToTop();
     },
     [scrollToTop]
@@ -253,21 +292,69 @@ export function App() {
 
   const handleOpenProject = useCallback(
     (projectId: string) => {
-      setInitialProjectId(projectId);
+      setMenuOpen(false);
+      setViewingEntry(null);
       setActiveTab('works');
+      setSelectedProjectId(projectId);
+
+      const nextUrl = buildRouteUrl('works', projectId, null);
+      if (nextUrl !== window.location.href) {
+        window.history.pushState({ tab: 'works', projectId }, '', nextUrl);
+        pushedModalRef.current = true;
+      }
       scrollToTop();
     },
     [scrollToTop]
   );
 
+  const handleCloseProject = useCallback(() => {
+    document.body.style.overflow = '';
+    setSelectedProjectId(null);
+    if (pushedModalRef.current) {
+      pushedModalRef.current = false;
+      window.history.back();
+    } else {
+      const nextUrl = buildRouteUrl('works', null, null);
+      window.history.replaceState({ tab: 'works' }, '', nextUrl);
+    }
+  }, []);
+
+  const handleOpenEntry = useCallback((entry: any) => {
+    setMenuOpen(false);
+    setSelectedProjectId(null);
+    setViewingEntry(entry);
+
+    const entryId = entry?.id !== undefined ? String(entry.id) : null;
+    if (entryId) {
+      const nextUrl = buildRouteUrl(activeTab, null, entryId);
+      if (nextUrl !== window.location.href) {
+        window.history.pushState({ tab: activeTab, entryId }, '', nextUrl);
+        pushedModalRef.current = true;
+      }
+    }
+  }, [activeTab]);
+
+  const handleCloseEntry = useCallback(() => {
+    document.body.style.overflow = '';
+    setViewingEntry(null);
+    if (pushedModalRef.current) {
+      pushedModalRef.current = false;
+      window.history.back();
+    } else {
+      const nextUrl = buildRouteUrl(activeTab, null, null);
+      window.history.replaceState({ tab: activeTab }, '', nextUrl);
+    }
+  }, [activeTab]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
   return (
     <div
-      ref={scrollContainerRef}
-      className="h-[100dvh] w-full overflow-y-auto overflow-x-hidden flex flex-col transition-colors duration-300"
-      style={{
-        backgroundColor: 'var(--wf-bg)',
-        color: 'var(--wf-text)',
-      }}
+      ref={mainScrollRef}
+      className="h-[100dvh] overflow-y-auto overflow-x-clip flex flex-col transition-colors duration-300"
+      style={{ backgroundColor: 'var(--wf-bg)', color: 'var(--wf-text)' }}
     >
       <style>{`
         img {
@@ -277,21 +364,15 @@ export function App() {
           -webkit-user-drag: none;
         }
         @keyframes wfTabEnter {
-          0% {
-            opacity: 0;
-            transform: translate3d(0, 10px, 0);
-          }
-          100% {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
-        @keyframes wfLoaderSpin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
+          0% { opacity: 0; transform: translate3d(0, 10px, 0); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         .wf-tab-enter {
           animation: wfTabEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes wfLoaderSpin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
         }
         .wf-loader-spin {
           animation: wfLoaderSpin 1s linear infinite;
@@ -307,19 +388,14 @@ export function App() {
 
       {isLoading && (
         <div
-          className="fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-hidden select-none"
+          className="fixed inset-0 z-[120] bg-[#000046] flex flex-col items-center justify-center"
           style={{
-            backgroundColor: '#000046',
             backgroundImage:
-              'radial-gradient(circle at 50% 48%, rgba(28, 38, 128, 0.36) 0%, rgba(0, 0, 56, 0) 62%)',
+              'radial-gradient(circle at 50% 42%, rgba(255,255,255,0.08) 0%, rgba(0,0,70,0) 62%)',
           }}
         >
-          <div className="bg-noise" aria-hidden="true" />
-          <div className="relative z-10 flex flex-col items-center text-center px-6">
-            <BegoniaIcon className="w-8 h-8 text-white/95 mb-6 wf-loader-spin" />
-            <p className="font-serif text-lg tracking-[0.2em] text-[#f8f8f6]/90">
-              w. folio
-            </p>
+          <div className="wf-loader-spin text-white">
+            <BegoniaIcon className="w-10 h-10" />
           </div>
         </div>
       )}
@@ -327,9 +403,9 @@ export function App() {
       <Header
         onOpenMenu={() => setMenuOpen(true)}
         onGoHome={() => handleNavigate('home')}
-        theme={theme}
-        onToggleTheme={toggleTheme}
         title="w. folio"
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
       />
 
       <SidebarMenu
@@ -339,10 +415,7 @@ export function App() {
         onNavigate={handleNavigate}
       />
 
-      <main
-        className="flex-1 w-full"
-        style={{ paddingTop: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }}
-      >
+      <main className="pt-[calc(3.5rem+env(safe-area-inset-top,0px))] flex-1 w-full">
         <div key={activeTab} className="wf-tab-enter">
           {activeTab === 'home' && (
             <HomePage
@@ -350,7 +423,7 @@ export function App() {
               getAssetUrl={getAssetUrl}
               onNavigate={handleNavigate}
               onOpenProject={handleOpenProject}
-              onSelectEntry={setViewingEntry}
+              onSelectEntry={handleOpenEntry}
               footer={<Footer />}
             />
           )}
@@ -358,7 +431,9 @@ export function App() {
           {activeTab === 'works' && (
             <WorksPage
               getAssetUrl={getAssetUrl}
-              initialProjectId={initialProjectId}
+              selectedProjectId={selectedProjectId}
+              onOpenProject={handleOpenProject}
+              onCloseProject={handleCloseProject}
               footer={<Footer />}
             />
           )}
@@ -367,7 +442,7 @@ export function App() {
             <GuidePage
               entries={guideEntries}
               getAssetUrl={getAssetUrl}
-              onSelectEntry={setViewingEntry}
+              onSelectEntry={handleOpenEntry}
               initialFilter={guideInitialFilter}
               footer={<Footer />}
             />
@@ -388,7 +463,7 @@ export function App() {
       {viewingEntry && (
         <EntryModal
           viewingEntry={viewingEntry}
-          onClose={() => setViewingEntry(null)}
+          onClose={handleCloseEntry}
           getAssetUrl={getAssetUrl}
           renderContentBlocks={renderContentBlocks}
         />

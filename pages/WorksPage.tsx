@@ -6,7 +6,9 @@ import { MagnifyingGlassIcon } from '../components/Icons';
 
 interface WorksPageProps {
   getAssetUrl: (path: string) => string;
-  initialProjectId?: string | null;
+  selectedProjectId?: string | null;
+  onOpenProject?: (projectId: string) => void;
+  onCloseProject?: () => void;
   footer?: React.ReactNode;
 }
 
@@ -68,13 +70,15 @@ const getYouTubeEmbedUrl = (url?: string): string | null => {
 
 export const WorksPage: React.FC<WorksPageProps> = ({
   getAssetUrl,
-  initialProjectId,
+  selectedProjectId,
+  onOpenProject,
+  onCloseProject,
   footer,
 }) => {
   const [viewMode, setViewMode] = useState<'space' | 'index'>('space');
   const [activeCategory, setActiveCategory] = useState<'all' | WorkCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedProject, setSelectedProject] = useState<WorkProject | null>(null);
+  const [localSelectedId, setLocalSelectedId] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [previewMode, setPreviewMode] = useState<'image' | 'live' | 'video'>('image');
   const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string } | null>(null);
@@ -83,6 +87,14 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   const [pageCopied, setPageCopied] = useState(false);
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
   const modalScrollRef = useRef<HTMLDivElement>(null);
+
+  const isControlled = selectedProjectId !== undefined;
+  const activeProjectId = isControlled ? selectedProjectId : localSelectedId;
+
+  const selectedProject = useMemo(() => {
+    if (!activeProjectId) return null;
+    return WORK_PROJECTS.find((p) => p.id === activeProjectId) || null;
+  }, [activeProjectId]);
 
   const markBrokenUrl = (src: string) => {
     if (!src) return;
@@ -93,16 +105,12 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     isPlaceholderImage(src) || Boolean(brokenUrls[src]);
 
   useEffect(() => {
-    if (!initialProjectId) return;
-    const match = WORK_PROJECTS.find((p) => p.id === initialProjectId);
-    if (match) openProject(match);
-  }, [initialProjectId]);
-
-  useEffect(() => {
     if (!selectedProject) {
       setModalVisible(false);
+      setLightboxImage(null);
       return;
     }
+    setPreviewMode('image');
     const raf = requestAnimationFrame(() => {
       setModalVisible(true);
       modalScrollRef.current?.scrollTo({ top: 0 });
@@ -118,7 +126,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (lightboxImage) closeLightbox();
-        else closeProject();
+        else handleCloseProject();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -137,25 +145,22 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [lightboxImage]);
 
-  const openProject = (project: WorkProject) => {
-    setPreviewMode('image');
-    setLightboxImage(null);
-    setSelectedProject(project);
-    const url = new URL(window.location.href);
-    url.searchParams.set('tab', 'works');
-    url.searchParams.set('project', project.id);
-    window.history.replaceState({}, '', url.toString());
+  const handleOpenProject = (project: WorkProject) => {
+    if (onOpenProject) {
+      onOpenProject(project.id);
+    } else {
+      setLocalSelectedId(project.id);
+    }
   };
 
-  const closeProject = () => {
+  const handleCloseProject = () => {
     setModalVisible(false);
-    setTimeout(() => {
-      setSelectedProject(null);
-      setLightboxImage(null);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('project');
-      window.history.replaceState({}, '', url.toString());
-    }, 200);
+    setLightboxImage(null);
+    if (onCloseProject) {
+      onCloseProject();
+    } else {
+      setTimeout(() => setLocalSelectedId(null), 160);
+    }
   };
 
   const closeLightbox = () => {
@@ -227,7 +232,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
           src: coverSrc,
           title: project.name,
           subtitle: project.zhTitle || '',
-          onClick: () => openProject(project),
+          onClick: () => handleOpenProject(project),
         });
       }
       (project.artifacts || []).forEach((artifact, idx) => {
@@ -239,7 +244,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
           src: artSrc,
           title: project.name,
           subtitle: artifact.title || project.zhTitle || '',
-          onClick: () => openProject(project),
+          onClick: () => handleOpenProject(project),
         });
       });
     });
@@ -281,7 +286,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
             <div className="max-w-4xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
               <button
                 type="button"
-                onClick={closeProject}
+                onClick={handleCloseProject}
                 className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity"
                 style={{ color: 'var(--wf-text)' }}
               >
@@ -721,7 +726,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               </div>
             )
           ) : filteredProjects.length > 0 ? (
-            <div className="grid grid-cols-2 gap-x-4 sm:gap-x-8 gap-y-8 sm:gap-y-12 pt-2">
+            <div className="grid grid-cols-3 gap-x-3 sm:gap-x-6 gap-y-6 sm:gap-y-10 pt-2">
               {filteredProjects.map((project) => {
                 const coverSrc = getAssetUrl(getProjectCover(project));
                 const missing = isMissingImage(coverSrc);
@@ -729,17 +734,17 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                   <button
                     key={project.id}
                     type="button"
-                    onClick={() => openProject(project)}
-                    className="group text-left focus:outline-none"
+                    onClick={() => handleOpenProject(project)}
+                    className="group flex flex-col items-center text-center focus:outline-none"
                   >
                     <div
-                      className={`w-full aspect-[4/3] overflow-hidden flex items-center justify-center ${
+                      className={`w-full h-24 sm:h-40 md:h-44 overflow-hidden flex items-center justify-center ${
                         missing ? 'bg-[#000046]' : ''
                       }`}
-                      style={missing ? undefined : { backgroundColor: 'var(--wf-surface)' }}
+                      style={missing ? undefined : { backgroundColor: 'transparent' }}
                     >
                       {missing ? (
-                        <span className="font-serif text-xs sm:text-sm tracking-[0.16em] uppercase text-white text-center px-2">
+                        <span className="font-serif text-[9px] sm:text-xs tracking-[0.14em] uppercase text-white text-center px-1">
                           COMING SOON
                         </span>
                       ) : (
@@ -750,15 +755,15 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                           onContextMenu={(e) => e.preventDefault()}
                           onDragStart={(e) => e.preventDefault()}
                           onError={() => markBrokenUrl(coverSrc)}
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                          className="max-w-full max-h-full w-auto h-auto object-contain block group-hover:scale-[1.03] transition-transform duration-500"
                         />
                       )}
                     </div>
-                    <div className="mt-3 space-y-0.5">
-                      <p className="font-serif text-sm sm:text-base truncate" style={{ color: 'var(--wf-text)' }}>
+                    <div className="mt-2 w-full space-y-0.5 text-center">
+                      <p className="font-serif text-xs sm:text-sm truncate" style={{ color: 'var(--wf-text)' }}>
                         {project.name}
                       </p>
-                      <p className="text-[11px] truncate" style={{ color: 'var(--wf-text-subtle)' }}>
+                      <p className="text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--wf-text-subtle)' }}>
                         {project.zhTitle || project.date}
                       </p>
                     </div>
