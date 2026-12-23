@@ -26,7 +26,7 @@ export interface WorkProject {
   summary: string;
   liveUrl?: string;
   allowEmbed?: boolean;
-  embedAspect?: 'default' | 'video';
+  embedAspect?: 'default' | 'video' | 'portrait';
   videoUrl?: string;
   artifacts: WorkArtifact[];
   credits: WorkCredit[];
@@ -100,27 +100,27 @@ export const WORK_PROJECTS: WorkProject[] = [
     isGroup: true,
     myRole: '包裝背面設計、禮盒設計',
     categories: ['graphic'],
-    coverUrl: '/images/works/nanjiang-xunwei/cover.jpg',
+    coverUrl: '/images/works/nanjiang-xunwei/cover.webp',
     summary:
       '以苗栗南庄「三工三旬，一味南尋」為核心，將客家酸菜（洵酸香）、南薑咖哩（洵咖哩）與剁椒（洵剁椒）三款湯底收進 185 × 150 × 275 mm 的日式交叉鎖底禮盒。配色捨棄直白的生鮮食材色，轉以低飽和度的山嵐青、暖陽琥珀與陶甕丹紅，呼應南江山城的地景光影，也象徵日曬、慢熬與甕釀的時間工藝。\n\n我負責外盒結構、連續印花與背面法定標示排版，全程以 Adobe Illustrator 執行刀模整合與資訊編排。為了讓背面資訊好讀又不顯擁擠，三款口味的成分與營養標示採並排呈現，並補齊保存方式、過敏原、警語、出品單位與烹調說明；側邊則撰寫三旬綜合小故事，搭配棉繩提孔預留出舒適的視覺間距。\n\n底紋設計初期參考工整的精品老花排法，但三元素磚形錯位容易連成斜向條紋，視覺偏硬。後來加入豆皮作為第四個元素，改用 4 × 4 梅花排無縫循環，再借鏡日本知名品牌的有機錯落手法微調高低、角度與色彩輪替，同時把正面上半部留白、壓低印花不透明度，讓書法標準字與底紋各自清楚。',
     artifacts: [
       {
         id: 'bags',
-        title: '風味湯底包裝',
+        title: '風味湯底包裝模擬圖',
         category: 'graphic',
         imageUrl: '/images/works/nanjiang-xunwei/bags.jpg',
       },
       {
         id: 'dieline',
-        title: '外盒刀模',
+        title: '外盒模擬圖',
         category: 'graphic',
-        imageUrl: '/images/works/nanjiang-xunwei/dieline.jpg',
+        imageUrl: '/images/works/nanjiang-xunwei/box.jpg',
       },
     ],
     credits: [
       { name: '謝妮霓', role: '包裝正面設計、插圖繪製' },
-      { name: '簡珮安', role: '設計海報、AI模擬圖生成' },
-      { name: '盧莉恩', role: '行銷海報、LOGO設計' },
+      { name: '簡珮安', role: 'AI模擬圖生成' },
+      { name: '盧莉恩', role: 'LOGO設計' },
     ],
   },
   {
@@ -137,7 +137,7 @@ export const WORK_PROJECTS: WorkProject[] = [
       '《ADMISSION》是視覺傳達設計課程的期中個人作業，一組 6 頁直式輪播圖（9:16）。作品以演唱會、展覽與機票的日常票根為物件隱喻，探討大學生在公共場合單獨行動的感受，並重新詮釋「Admit One」：打孔虛線對應舒適圈邊界、撕開動作對應打破依賴，留存的存根聯則記錄獨自經歷的完整記憶。\n\n設計決策上，保留具動作張力的撕裂設計；並在標題「Tear Alone the Line」的 Alone 後方加上半透明字母 g，避免雙關修辭被誤認為拼字錯誤。\n\n實際執行時，我測量了真實票券比例、在 Canva 中繪製幾何造型與打孔細節，並拍攝個人收藏的實體票根，再以三項格式塔原則應用：單一票券跨頁延伸建立延續性、傾斜缺口搭配閉合律呈現撕開動態，並以矩形框收納資訊形成共同區域。',
     liveUrl: 'https://xu-liw.github.io/-ADMISSION-/',
     allowEmbed: true,
-    embedAspect: 'video',
+    embedAspect: 'portrait',
     artifacts: [],
     credits: [],
   },
