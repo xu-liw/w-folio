@@ -187,7 +187,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     isGroup: true,
     myRole: '網站架設、內容規劃',
     categories: ['graphic','digital'],
-    coverUrl: '/images/works/midwife/cover.webp',
+    coverUrl: '/images/works/midwife/cover.jpg',
     summary:
       '「孕助醫＋」是我在臺北市立聯合醫院婦幼院區進行公衛實習期間，與夥伴針對醫師與助產師共同照護（醫助共照）理念所製作的多媒體微學習網站。起因是我們在門診第一線觀察到，許多初次懷孕的準媽媽面對生產充滿焦慮，常覺得自己還沒準備好。這份現場觀察直接決定了網站的資訊架構與文案方向：我們捨棄單向宣導的醫療術語，改以傾聽與陪伴的視角拆解知識，讓準父母能依自身步調消化生產選擇。\n\n網站的內容規劃與臨床素材蒐集由組員共同分擔，而我主要負責網站架設，使用 Google AI Studio 協助建置微學習頁面，並部署至 GitHub Pages 上線。\n\n設計過程裡，我把原本偏向衛教海報的資訊轉化為容易閱讀的網頁單元，讓衛教專業與介面編排能彼此配合。這段實習經歷後來也成為我獲得 2026 年臺師大實習故事競賽圖文組第一名作品《媽媽，成為母親的路上》的基礎。',
     liveUrl: 'https://lianhefuyou.github.io/Midwife-/',
