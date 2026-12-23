@@ -29,6 +29,13 @@ interface SpherePoint {
 
 const DRAG_THRESHOLD = 8;
 
+const EARTH_TILT_RAD = (23.5 * Math.PI) / 180;
+const SPIN_AXIS: Vec3 = {
+  x: Math.sin(EARTH_TILT_RAD),
+  y: Math.cos(EARTH_TILT_RAD),
+  z: 0,
+};
+
 const SPHERE_RADIUS = {
   default: {
     mobile: 96,
@@ -48,7 +55,7 @@ const generatePoints = (count: number): SpherePoint[] => {
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
   for (let i = 0; i < count; i++) {
-    const y = count === 1 ? 0 : 1 - (i / (count - 1)) * 2;
+    const y = count === 1 ? 0 : 1 - ((i + 0.5) / count) * 2;
     const radius = Math.sqrt(Math.max(0, 1 - y * y));
     const theta = goldenAngle * i;
     const x = Math.cos(theta) * radius;
@@ -89,6 +96,26 @@ const rotateVec = (v: Vec3, ax: number, ay: number): void => {
     v.y = ny;
     v.z = nz;
   }
+};
+
+const rotateAroundAxis = (v: Vec3, axis: Vec3, angle: number): void => {
+  if (angle === 0) return;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const oneMinusC = 1 - c;
+
+  const dot = axis.x * v.x + axis.y * v.y + axis.z * v.z;
+  const cx = axis.y * v.z - axis.z * v.y;
+  const cy = axis.z * v.x - axis.x * v.z;
+  const cz = axis.x * v.y - axis.y * v.x;
+
+  const nx = v.x * c + cx * s + axis.x * dot * oneMinusC;
+  const ny = v.y * c + cy * s + axis.y * dot * oneMinusC;
+  const nz = v.z * c + cz * s + axis.z * dot * oneMinusC;
+
+  v.x = nx;
+  v.y = ny;
+  v.z = nz;
 };
 
 export const WorksSphere: React.FC<WorksSphereProps> = ({
@@ -179,12 +206,13 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
       const drag = dragRef.current;
       const isAutoPaused = pausedRef.current || Boolean(hoveredRef.current);
 
+      let spinAngle = 0;
       let stepX = 0;
       let stepY = 0;
 
       if (!drag.active) {
         if (!isAutoPaused) {
-          stepY += 0.0028;
+          spinAngle = 0.0028;
         }
         stepY += drag.vx;
         stepX += drag.vy;
@@ -199,6 +227,9 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
 
       for (let i = 0; i < pts.length; i++) {
         const pt = pts[i];
+        if (spinAngle !== 0) {
+          rotateAroundAxis(pt.current, SPIN_AXIS, spinAngle);
+        }
         if (stepX !== 0 || stepY !== 0) {
           rotateVec(pt.current, stepX, stepY);
         }
