@@ -38,13 +38,13 @@ const SPIN_AXIS: Vec3 = {
 
 const SPHERE_RADIUS = {
   default: {
-    mobile: 96,
-    tablet: 112,
+    mobile: 128,
+    tablet: 132,
     desktop: 128,
   },
   hero: {
-    mobile: 96,
-    tablet: 120,
+    mobile: 132,
+    tablet: 140,
     desktop: 185,
   },
 };
@@ -330,15 +330,15 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
   const activeCaption = hoveredItem || null;
 
   const containerSizeClass = isHero
-    ? 'h-[44dvh] min-h-[290px] max-h-[380px] sm:min-h-[340px] md:h-[56dvh] md:min-h-[440px] md:max-h-[490px]'
-    : 'h-[44dvh] min-h-[290px] max-h-[380px] sm:min-h-[340px] md:min-h-[390px] md:max-h-[420px]';
+    ? 'h-[56dvh] min-h-[380px] max-h-[460px] sm:min-h-[390px] md:h-[56dvh] md:min-h-[440px] md:max-h-[490px]'
+    : 'h-[54dvh] min-h-[368px] max-h-[440px] sm:min-h-[380px] md:min-h-[390px] md:max-h-[420px]';
 
   const imgSizeClass = isHero
     ? 'max-w-[72px] max-h-[72px] sm:max-w-[84px] sm:max-h-[84px] md:max-w-[88px] md:max-h-[88px]'
     : 'max-w-[72px] max-h-[72px] sm:max-w-[84px] sm:max-h-[84px] md:max-w-[96px] md:max-h-[96px]';
 
   return (
-    <div className="w-full isolate z-0 flex flex-col items-center select-none pt-3 sm:pt-4 pb-1">
+    <div className="w-full isolate z-0 flex flex-col items-center select-none pt-0 sm:pt-4 pb-1">
       <style>{`
         @keyframes wfCaptionRise {
           0% { opacity: 0; transform: translate3d(0, 6px, 0); }

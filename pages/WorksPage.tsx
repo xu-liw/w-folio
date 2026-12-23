@@ -663,13 +663,13 @@ export const WorksPage: React.FC<WorksPageProps> = ({
           </div>
         </div>
 
-        <div className="mt-5 flex items-center gap-5 overflow-x-auto no-scrollbar pb-1">
+        <div className="mt-5 flex items-center justify-between gap-2 sm:justify-start sm:gap-5 pb-1">
           {CATEGORIES.map((cat) => (
             <button
               key={cat.key}
               type="button"
               onClick={() => setActiveCategory(cat.key)}
-              className="text-[11px] tracking-[0.16em] uppercase whitespace-nowrap shrink-0 py-1"
+              className="text-[10px] sm:text-[11px] tracking-[0.06em] sm:tracking-[0.16em] uppercase whitespace-nowrap shrink-0 py-1"
               style={{
                 color: activeCategory === cat.key ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
                 textDecoration: activeCategory === cat.key ? 'underline' : 'none',
