@@ -233,100 +233,166 @@ export const GuidePage: React.FC<GuidePageProps> = ({
   }, [entries, activeFilter, selectedCountry, searchQuery, sortMode, userCoords]);
 
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] bg-[#f8f8f6] flex flex-col">
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-16 flex-1">
+    <div
+      className="min-h-[calc(100dvh-3.5rem)] flex flex-col transition-colors duration-300"
+      style={{ backgroundColor: 'var(--wf-bg)' }}
+    >
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-10 sm:pt-14 pb-16 flex-1">
         <div className="flex items-baseline justify-between flex-nowrap gap-3 mb-5">
-          <h1 className="font-serif text-3xl sm:text-4xl text-[#000053] shrink-0">
+          <h1
+            className="font-serif text-3xl sm:text-4xl shrink-0"
+            style={{ color: 'var(--wf-text)' }}
+          >
             guide
           </h1>
           <div className="flex items-center gap-3 sm:gap-5 flex-nowrap shrink-0">
-            <span className="text-[11px] tracking-[0.14em] uppercase text-stone-400 whitespace-nowrap">
+            <span
+              className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
               {filteredEntries.length} entries
             </span>
-            <span className="h-3 w-px bg-stone-300" aria-hidden="true" />
+            <span
+              className="h-3 w-px"
+              style={{ backgroundColor: 'var(--wf-border-strong)' }}
+              aria-hidden="true"
+            />
             <button
               type="button"
               onClick={handleSharePage}
-              className="text-xs tracking-[0.12em] uppercase text-stone-500 hover:text-[#000053] transition-colors whitespace-nowrap"
+              className="text-xs tracking-[0.12em] uppercase hover:opacity-70 transition-opacity whitespace-nowrap"
+              style={{ color: 'var(--wf-text-muted)' }}
             >
               {pageCopied ? 'copied' : 'share'}
             </button>
           </div>
         </div>
 
-        <div className="border-t border-stone-200/80 pt-4 mb-6 space-y-4">
-          <div className="flex items-center gap-5 overflow-x-auto pb-1 no-scrollbar">
+        <div
+          className="border-t pt-4 mb-6 space-y-4"
+          style={{ borderColor: 'var(--wf-border)' }}
+        >
+          <nav
+            aria-label="Guide categories"
+            className="w-full grid grid-cols-4 gap-2 text-center"
+          >
             {GUIDE_TABS.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveFilter(tab.key)}
-                className={`text-xs tracking-[0.12em] uppercase pb-1 border-b shrink-0 transition-colors ${
-                  activeFilter === tab.key
-                    ? 'text-[#000053] border-[#000053]'
-                    : 'text-stone-400 border-transparent hover:text-[#000053]'
+                className={`text-xs tracking-[0.12em] uppercase py-1 transition-opacity hover:opacity-80 focus:outline-none ${
+                  activeFilter === tab.key ? 'underline underline-offset-8' : ''
                 }`}
+                style={{
+                  color: activeFilter === tab.key ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+                }}
               >
                 {tab.label}
               </button>
             ))}
-          </div>
+          </nav>
 
           <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-6">
-            <div className="relative flex-1 border-b border-stone-300/90 focus-within:border-[#000053] transition-colors">
-              <MagnifyingGlassIcon className="w-4 h-4 text-stone-400 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div
+              className="relative flex-1 border-b transition-colors"
+              style={{ borderColor: 'var(--wf-border-strong)' }}
+            >
+              <MagnifyingGlassIcon
+                className="w-4 h-4 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
+                style={{ color: 'var(--wf-text-subtle)' } as any}
+              />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="search guide..."
-                className="w-full bg-transparent pl-7 pr-8 py-2 text-sm text-[#000053] placeholder:text-stone-400 focus:outline-none"
+                className="w-full bg-transparent pl-7 pr-8 py-2 text-sm focus:outline-none"
+                style={{ color: 'var(--wf-text)' }}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#000053] px-2 py-1 text-sm"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm hover:opacity-70"
+                  style={{ color: 'var(--wf-text-subtle)' }}
                 >
                   ×
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-4 shrink-0">
-              <select
-                value={selectedCountry}
-                onChange={(e) => setSelectedCountry(e.target.value)}
-                aria-label="篩選國家或地區"
-                className="bg-transparent border-b border-stone-300/90 focus:border-[#000053] py-2 pr-2 text-xs text-stone-700 focus:outline-none cursor-pointer"
+            <div className="flex items-center gap-6 shrink-0">
+              <div
+                className="relative border-b"
+                style={{ borderColor: 'var(--wf-border-strong)' }}
               >
-                <option value="all">國家／地區：全部</option>
-                {countries.map((country) => (
-                  <option key={country} value={country}>
-                    {country}
+                <select
+                  value={selectedCountry}
+                  onChange={(e) => setSelectedCountry(e.target.value)}
+                  aria-label="篩選國家或地區"
+                  className="appearance-none rounded-none bg-transparent border-0 py-2 pl-0 pr-5 text-xs focus:outline-none cursor-pointer"
+                  style={{ color: 'var(--wf-text)' }}
+                >
+                  <option value="all" style={{ color: '#000053' }}>
+                    國家／地區：全部
                   </option>
-                ))}
-              </select>
+                  {countries.map((country) => (
+                    <option key={country} value={country} style={{ color: '#000053' }}>
+                      {country}
+                    </option>
+                  ))}
+                </select>
+                <span
+                  className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-[10px]"
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
+                  ▾
+                </span>
+              </div>
 
-              <select
-                value={sortMode}
-                onChange={(e) => handleSortChange(e.target.value as SortMode)}
-                aria-label="排序方式"
-                className="bg-transparent border-b border-stone-300/90 focus:border-[#000053] py-2 pr-2 text-xs text-stone-700 focus:outline-none cursor-pointer"
+              <div
+                className="relative border-b"
+                style={{ borderColor: 'var(--wf-border-strong)' }}
               >
-                <option value="default">排序：預設</option>
-                <option value="nearest">離我最近</option>
-                <option value="rating_desc">星等：高至低</option>
-                <option value="rating_asc">星等：低至高</option>
-              </select>
+                <select
+                  value={sortMode}
+                  onChange={(e) => handleSortChange(e.target.value as SortMode)}
+                  aria-label="排序方式"
+                  className="appearance-none rounded-none bg-transparent border-0 py-2 pl-0 pr-5 text-xs focus:outline-none cursor-pointer"
+                  style={{ color: 'var(--wf-text)' }}
+                >
+                  <option value="default" style={{ color: '#000053' }}>
+                    排序：預設
+                  </option>
+                  <option value="nearest" style={{ color: '#000053' }}>
+                    離我最近
+                  </option>
+                  <option value="rating_desc" style={{ color: '#000053' }}>
+                    星等：高至低
+                  </option>
+                  <option value="rating_asc" style={{ color: '#000053' }}>
+                    星等：低至高
+                  </option>
+                </select>
+                <span
+                  className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-[10px]"
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
+                  ▾
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
         {filteredEntries.length === 0 ? (
           <div className="py-24 text-center">
-            <p className="text-xs tracking-[0.26em] uppercase text-stone-400">
+            <p
+              className="text-xs tracking-[0.26em] uppercase"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
               COMING SOON
             </p>
           </div>
@@ -346,7 +412,10 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                   onClick={() => onSelectEntry(entry)}
                   className="text-left group focus:outline-none min-w-0"
                 >
-                  <div className="relative w-full aspect-[4/3] bg-stone-200/50 overflow-hidden mb-2 select-none">
+                  <div
+                    className="relative w-full aspect-[4/3] overflow-hidden mb-2 select-none"
+                    style={{ backgroundColor: 'var(--wf-surface)' }}
+                  >
                     {real ? (
                       <img
                         src={coverSrc}
@@ -371,12 +440,18 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                     )}
                   </div>
 
-                  <p className="font-serif text-[12px] sm:text-sm md:text-[15px] text-[#000053] truncate leading-snug group-hover:opacity-75 transition-opacity">
+                  <p
+                    className="font-serif text-[12px] sm:text-sm md:text-[15px] truncate leading-snug group-hover:opacity-75 transition-opacity"
+                    style={{ color: 'var(--wf-text)' }}
+                  >
                     {title}
                   </p>
 
                   <div className="flex items-center justify-between gap-1 mt-0.5 min-w-0">
-                    <span className="text-[10px] sm:text-[11px] text-stone-400 truncate">
+                    <span
+                      className="text-[10px] sm:text-[11px] truncate"
+                      style={{ color: 'var(--wf-text-subtle)' }}
+                    >
                       {entry.country || ''}
                     </span>
                     {rating > 0 && (

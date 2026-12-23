@@ -12,6 +12,7 @@ interface WorksSphereProps {
   items: SphereItem[];
   getAssetUrl?: (path: string) => string;
   paused?: boolean;
+  size?: 'default' | 'hero';
 }
 
 interface Vec3 {
@@ -20,11 +21,26 @@ interface Vec3 {
   z: number;
 }
 
-interface SpherePoint extends Vec3 {
-  scatterX: number;
-  scatterY: number;
-  scatterZ: number;
+interface SpherePoint {
+  current: Vec3;
+  target: Vec3;
+  scatter: Vec3;
 }
+
+const DRAG_THRESHOLD = 8;
+
+const SPHERE_RADIUS = {
+  default: {
+    mobile: 96,
+    tablet: 112,
+    desktop: 128,
+  },
+  hero: {
+    mobile: 96,
+    tablet: 120,
+    desktop: 185,
+  },
+};
 
 const generatePoints = (count: number): SpherePoint[] => {
   if (count <= 0) return [];
@@ -39,209 +55,259 @@ const generatePoints = (count: number): SpherePoint[] => {
     const z = Math.sin(theta) * radius;
 
     const scatterAngle = (i * 2.39996) % (Math.PI * 2);
-    const scatterDist = 1.85 + (i % 3) * 0.4;
+    const scatterDist = 1.9 + (i % 3) * 0.45;
+    const scatter = {
+      x: Math.cos(scatterAngle) * scatterDist,
+      y: Math.sin(scatterAngle) * scatterDist * 0.75,
+      z: (i % 2 === 0 ? 1 : -1) * 0.8,
+    };
 
     points.push({
-      x,
-      y,
-      z,
-      scatterX: Math.cos(scatterAngle) * scatterDist,
-      scatterY: Math.sin(scatterAngle) * scatterDist * 0.72,
-      scatterZ: (i % 2 === 0 ? 1 : -1) * 0.75,
+      current: { x, y, z },
+      target: { x, y, z },
+      scatter,
     });
   }
 
   return points;
 };
 
-const rotateVec = (p: Vec3, angleY: number, angleX: number): Vec3 => {
-  let { x, y, z } = p;
-  if (angleY !== 0) {
-    const cosY = Math.cos(angleY);
-    const sinY = Math.sin(angleY);
-    const nx = x * cosY + z * sinY;
-    const nz = -x * sinY + z * cosY;
-    x = nx;
-    z = nz;
+const rotateVec = (v: Vec3, ax: number, ay: number): void => {
+  if (ay !== 0) {
+    const cosY = Math.cos(ay);
+    const sinY = Math.sin(ay);
+    const nx = v.x * cosY + v.z * sinY;
+    const nz = -v.x * sinY + v.z * cosY;
+    v.x = nx;
+    v.z = nz;
   }
-  if (angleX !== 0) {
-    const cosX = Math.cos(angleX);
-    const sinX = Math.sin(angleX);
-    const ny = y * cosX - z * sinX;
-    const nz = y * sinX + z * cosX;
-    y = ny;
-    z = nz;
+  if (ax !== 0) {
+    const cosX = Math.cos(ax);
+    const sinX = Math.sin(ax);
+    const ny = v.y * cosX - v.z * sinX;
+    const nz = v.y * sinX + v.z * cosX;
+    v.y = ny;
+    v.z = nz;
   }
-  return { x, y, z };
 };
 
 export const WorksSphere: React.FC<WorksSphereProps> = ({
   items,
   getAssetUrl,
   paused = false,
+  size = 'default',
 }) => {
+  const isHero = size === 'hero';
   const containerRef = useRef<HTMLDivElement>(null);
-  const rotatedPointsRef = useRef<Vec3[]>([]);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pointsRef = useRef<SpherePoint[]>([]);
+  const radiusRef = useRef(SPHERE_RADIUS[size].desktop);
+  const introStartRef = useRef<number | null>(null);
+  const hoveredRef = useRef<SphereItem | null>(null);
+  const pausedRef = useRef(paused);
+  const itemsRef = useRef(items);
+  const lastTriggerRef = useRef(0);
+
   const dragRef = useRef({
     active: false,
     moved: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
     lastX: 0,
     lastY: 0,
     vx: 0,
     vy: 0,
+    pressedItem: null as SphereItem | null,
   });
-  const introStartRef = useRef<number | null>(null);
-  const [, setTick] = useState(0);
-  const introRef = useRef(0);
-  const [radius, setRadius] = useState(112);
+
   const [hoveredItem, setHoveredItem] = useState<SphereItem | null>(null);
-  const [userPaused, setUserPaused] = useState(false);
-  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
+  const [brokenIds, setBrokenIds] = useState<Record<string, boolean>>({});
 
   const visibleItems = useMemo(
-    () => items.filter((item) => !failedIds[item.id]),
-    [items, failedIds]
-  );
-
-  const basePoints = useMemo(
-    () => generatePoints(visibleItems.length),
-    [visibleItems.length]
+    () => items.filter((item) => !brokenIds[item.id]),
+    [items, brokenIds]
   );
 
   useEffect(() => {
-    rotatedPointsRef.current = basePoints.map((pt) =>
-      rotateVec({ x: pt.x, y: pt.y, z: pt.z }, 0.25, -0.14)
-    );
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    hoveredRef.current = hoveredItem;
+  }, [hoveredItem]);
+
+  useEffect(() => {
+    itemsRef.current = visibleItems;
+    pointsRef.current = generatePoints(visibleItems.length);
     introStartRef.current = performance.now();
-  }, [basePoints]);
+  }, [visibleItems]);
 
   useEffect(() => {
+    const cfg = SPHERE_RADIUS[size];
     const updateSize = () => {
-      const width = containerRef.current?.clientWidth || window.innerWidth;
-      if (width < 420) setRadius(96);
-      else if (width < 640) setRadius(112);
-      else if (width < 1024) setRadius(126);
-      else setRadius(136);
+      const vw = window.innerWidth;
+      if (vw < 480) radiusRef.current = cfg.mobile;
+      else if (vw < 768) radiusRef.current = cfg.tablet;
+      else radiusRef.current = cfg.desktop;
     };
     updateSize();
     window.addEventListener('resize', updateSize);
     return () => window.removeEventListener('resize', updateSize);
-  }, []);
+  }, [size]);
+
+  const triggerItem = (item: SphereItem | null | undefined) => {
+    if (!item?.onClick) return;
+    const now = performance.now();
+    if (now - lastTriggerRef.current < 260) return;
+    lastTriggerRef.current = now;
+    item.onClick();
+  };
 
   useEffect(() => {
     let rafId = 0;
 
-    const loop = (now: number) => {
+    const tick = (now: number) => {
       if (introStartRef.current === null) {
         introStartRef.current = now;
       }
+
       const elapsed = now - introStartRef.current;
-      const rawT = Math.min(1, elapsed / 1150);
-      introRef.current = 1 - Math.pow(1 - rawT, 3);
+      const rawT = Math.min(1, elapsed / 1100);
+      const easedIntro = 1 - Math.pow(1 - rawT, 3);
 
-      const dragging = dragRef.current.active;
-      const isPaused = paused || userPaused || Boolean(hoveredItem);
+      const drag = dragRef.current;
+      const isAutoPaused = pausedRef.current || Boolean(hoveredRef.current);
 
-      let dY = 0;
-      let dX = 0;
+      let stepX = 0;
+      let stepY = 0;
 
-      if (!dragging) {
-        if (!isPaused) {
-          dY += 0.0028;
+      if (!drag.active) {
+        if (!isAutoPaused) {
+          stepY += 0.0028;
         }
-        dY += dragRef.current.vx;
-        dX += dragRef.current.vy;
-        dragRef.current.vx *= 0.94;
-        dragRef.current.vy *= 0.94;
+        stepY += drag.vx;
+        stepX += drag.vy;
+        drag.vx *= 0.94;
+        drag.vy *= 0.94;
+        if (Math.abs(drag.vx) < 0.00005) drag.vx = 0;
+        if (Math.abs(drag.vy) < 0.00005) drag.vy = 0;
       }
 
-      if (dY !== 0 || dX !== 0) {
-        rotatedPointsRef.current = rotatedPointsRef.current.map((pt) =>
-          rotateVec(pt, dY, dX)
-        );
+      const pts = pointsRef.current;
+      const r = radiusRef.current;
+
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        if (stepX !== 0 || stepY !== 0) {
+          rotateVec(pt.current, stepX, stepY);
+        }
+
+        const ix = pt.scatter.x + (pt.current.x - pt.scatter.x) * easedIntro;
+        const iy = pt.scatter.y + (pt.current.y - pt.scatter.y) * easedIntro;
+        const iz = pt.scatter.z + (pt.current.z - pt.scatter.z) * easedIntro;
+
+        const el = itemRefs.current[i];
+        if (!el) continue;
+
+        const depth = (iz + 1) / 2;
+        const scale = 0.68 + depth * 0.44;
+        const opacity = (0.34 + depth * 0.66) * Math.min(1, easedIntro * 1.15);
+        const zIndex = Math.round(depth * 100);
+        const tx = ix * r;
+        const ty = iy * r;
+
+        el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.zIndex = String(zIndex);
       }
 
-      setTick((t) => (t + 1) % 1000000);
-      rafId = requestAnimationFrame(loop);
+      rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [paused, userPaused, hoveredItem]);
+  }, []);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    const handleWindowPointerMove = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag.active || e.pointerId !== drag.pointerId) return;
+
+      const dx = e.clientX - drag.lastX;
+      const dy = e.clientY - drag.lastY;
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
+
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (dist > DRAG_THRESHOLD) {
+        drag.moved = true;
+      }
+
+      if (drag.moved) {
+        const sens = 0.0068;
+        const rotY = dx * sens;
+        const rotX = -dy * sens;
+        const pts = pointsRef.current;
+        for (let i = 0; i < pts.length; i++) {
+          rotateVec(pts[i].current, rotX, rotY);
+        }
+        drag.vx = rotY * 0.35;
+        drag.vy = rotX * 0.35;
+      }
+    };
+
+    const handleWindowPointerUp = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag.active || e.pointerId !== drag.pointerId) return;
+
+      const wasMoved = drag.moved;
+      const pressedItem = drag.pressedItem;
+
+      drag.active = false;
+      drag.pointerId = -1;
+      drag.pressedItem = null;
+
+      if (!wasMoved && pressedItem) {
+        triggerItem(pressedItem);
+      }
+    };
+
+    window.addEventListener('pointermove', handleWindowPointerMove);
+    window.addEventListener('pointerup', handleWindowPointerUp);
+    window.addEventListener('pointercancel', handleWindowPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      window.removeEventListener('pointerup', handleWindowPointerUp);
+      window.removeEventListener('pointercancel', handleWindowPointerUp);
+    };
+  }, []);
+
+  const handleContainerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     dragRef.current.active = true;
     dragRef.current.moved = false;
+    dragRef.current.pointerId = e.pointerId;
+    dragRef.current.startX = e.clientX;
+    dragRef.current.startY = e.clientY;
     dragRef.current.lastX = e.clientX;
     dragRef.current.lastY = e.clientY;
     dragRef.current.vx = 0;
     dragRef.current.vy = 0;
+    dragRef.current.pressedItem = null;
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active) return;
-    const dx = e.clientX - dragRef.current.lastX;
-    const dy = e.clientY - dragRef.current.lastY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-      dragRef.current.moved = true;
-    }
-    dragRef.current.lastX = e.clientX;
-    dragRef.current.lastY = e.clientY;
+  const activeCaption = hoveredItem || null;
 
-    const sens = 0.0065;
-    const dY = dx * sens;
-    const dX = -dy * sens;
+  const containerSizeClass = isHero
+    ? 'h-[44dvh] min-h-[290px] max-h-[380px] sm:min-h-[340px] md:h-[56dvh] md:min-h-[440px] md:max-h-[490px]'
+    : 'h-[44dvh] min-h-[290px] max-h-[380px] sm:min-h-[340px] md:min-h-[390px] md:max-h-[420px]';
 
-    rotatedPointsRef.current = rotatedPointsRef.current.map((pt) =>
-      rotateVec(pt, dY, dX)
-    );
-
-    dragRef.current.vx = dY * 0.35;
-    dragRef.current.vy = dX * 0.35;
-  };
-
-  const handlePointerUp = () => {
-    dragRef.current.active = false;
-  };
-
-  const intro = introRef.current;
-
-  const rendered = visibleItems.map((item, idx) => {
-    const base = basePoints[idx] || {
-      x: 0,
-      y: 0,
-      z: 0,
-      scatterX: 0,
-      scatterY: 0,
-      scatterZ: 0,
-    };
-    const rot = rotatedPointsRef.current[idx] || { x: base.x, y: base.y, z: base.z };
-
-    const ix = base.scatterX + (rot.x - base.scatterX) * intro;
-    const iy = base.scatterY + (rot.y - base.scatterY) * intro;
-    const iz = base.scatterZ + (rot.z - base.scatterZ) * intro;
-
-    const depth = (iz + 1) / 2;
-    const scale = 0.68 + depth * 0.42;
-    const opacity = (0.34 + depth * 0.66) * Math.min(1, intro * 1.15);
-    const zIndex = Math.round(depth * 100);
-    const tx = ix * radius;
-    const ty = iy * radius;
-    const imgSrc = getAssetUrl ? getAssetUrl(item.src) : item.src;
-
-    return {
-      item,
-      imgSrc,
-      tx,
-      ty,
-      scale,
-      opacity,
-      zIndex,
-    };
-  });
+  const imgSizeClass = isHero
+    ? 'max-w-[72px] max-h-[72px] sm:max-w-[84px] sm:max-h-[84px] md:max-w-[88px] md:max-h-[88px]'
+    : 'max-w-[72px] max-h-[72px] sm:max-w-[84px] sm:max-h-[84px] md:max-w-[96px] md:max-h-[96px]';
 
   return (
-    <div className="w-full isolate z-0 flex flex-col items-center select-none">
+    <div className="w-full isolate z-0 flex flex-col items-center select-none pt-3 sm:pt-4 pb-1">
       <style>{`
         @keyframes wfCaptionRise {
           0% { opacity: 0; transform: translate3d(0, 6px, 0); }
@@ -254,64 +320,85 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
 
       <div
         ref={containerRef}
-        className="relative w-full h-[340px] sm:h-[390px] md:h-[430px] flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing overflow-hidden"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={() => {
-          handlePointerUp();
-          setHoveredItem(null);
-        }}
-        onPointerCancel={handlePointerUp}
+        className={`relative w-full ${containerSizeClass} flex items-center justify-center touch-none cursor-grab active:cursor-grabbing overflow-visible`}
+        onPointerDown={handleContainerPointerDown}
+        onMouseLeave={() => setHoveredItem(null)}
       >
-        {rendered.map(({ item, imgSrc, tx, ty, scale, opacity, zIndex }) => (
-          <button
-            key={item.id}
-            type="button"
-            onMouseEnter={() => setHoveredItem(item)}
-            onMouseLeave={() => setHoveredItem(null)}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (dragRef.current.moved) return;
-              setUserPaused((prev) => !prev);
-              item.onClick?.();
-            }}
-            style={{
-              transform: `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`,
-              opacity,
-              zIndex,
-            }}
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-0 bg-transparent border-0 focus:outline-none will-change-transform"
-          >
-            <img
-              src={imgSrc}
-              alt={item.title || ''}
-              draggable={false}
-              onError={() =>
-                setFailedIds((prev) => ({ ...prev, [item.id]: true }))
-              }
-              onContextMenu={(e) => e.preventDefault()}
-              onDragStart={(e) => e.preventDefault()}
-              className="max-w-[68px] max-h-[68px] sm:max-w-[82px] sm:max-h-[82px] md:max-w-[92px] md:max-h-[92px] w-auto h-auto object-contain block shadow-[0_8px_24px_rgba(0,0,40,0.08)] select-none"
-            />
-          </button>
-        ))}
+        {visibleItems.map((item, idx) => {
+          const imgSrc = getAssetUrl ? getAssetUrl(item.src) : item.src;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                itemRefs.current[idx] = el;
+              }}
+              type="button"
+              onMouseEnter={() => setHoveredItem(item)}
+              onMouseLeave={() => setHoveredItem(null)}
+              onPointerDown={(e) => {
+                dragRef.current.active = true;
+                dragRef.current.moved = false;
+                dragRef.current.pointerId = e.pointerId;
+                dragRef.current.startX = e.clientX;
+                dragRef.current.startY = e.clientY;
+                dragRef.current.lastX = e.clientX;
+                dragRef.current.lastY = e.clientY;
+                dragRef.current.vx = 0;
+                dragRef.current.vy = 0;
+                dragRef.current.pressedItem = item;
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (dragRef.current.moved) return;
+                triggerItem(item);
+              }}
+              className="absolute top-1/2 left-1/2 p-0 bg-transparent border-0 cursor-pointer focus:outline-none will-change-transform"
+              style={{
+                transform: 'translate3d(-50%, -50%, 0)',
+                opacity: 0,
+              }}
+            >
+              <img
+                src={imgSrc}
+                alt={item.title || ''}
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                onDragStart={(e) => e.preventDefault()}
+                onError={() =>
+                  setBrokenIds((prev) =>
+                    prev[item.id] ? prev : { ...prev, [item.id]: true }
+                  )
+                }
+                className={`${imgSizeClass} w-auto h-auto object-contain block shadow-[0_8px_24px_rgba(0,0,40,0.12)] select-none pointer-events-none`}
+              />
+            </button>
+          );
+        })}
       </div>
 
-      <div className="min-h-[44px] mt-4 pb-[env(safe-area-inset-bottom)] flex flex-col items-center justify-center text-center px-4">
-        {hoveredItem ? (
-          <div key={hoveredItem.id} className="wf-caption-rise">
-            <p className="font-serif text-sm text-[#000053] leading-snug">
-              {hoveredItem.title}
+      <div className="min-h-[44px] mt-1 sm:mt-2 pb-[env(safe-area-inset-bottom)] flex flex-col items-center justify-center text-center px-4">
+        {activeCaption ? (
+          <div key={activeCaption.id} className="wf-caption-rise">
+            <p
+              className="font-serif text-sm leading-snug"
+              style={{ color: 'var(--wf-text)' }}
+            >
+              {activeCaption.title}
             </p>
-            {hoveredItem.subtitle && (
-              <p className="text-[11px] text-stone-500 mt-0.5 leading-snug">
-                {hoveredItem.subtitle}
+            {activeCaption.subtitle && (
+              <p
+                className="text-[11px] mt-0.5 leading-snug"
+                style={{ color: 'var(--wf-text-muted)' }}
+              >
+                {activeCaption.subtitle}
               </p>
             )}
           </div>
         ) : (
-          <p className="text-[10px] tracking-[0.26em] uppercase text-stone-400">
+          <p
+            className="text-[10px] tracking-[0.26em] uppercase"
+            style={{ color: 'var(--wf-text-subtle)' }}
+          >
             drag to rotate
           </p>
         )}

@@ -51,25 +51,35 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({
       aria-hidden={!isOpen}
     >
       <div
-        className="absolute inset-0 bg-[#000053]/25 backdrop-blur-[2px]"
+        className="absolute inset-0 backdrop-blur-[3px]"
+        style={{ backgroundColor: 'rgba(0, 0, 24, 0.35)' }}
         onClick={onClose}
       />
 
       <aside
-        className={`relative z-10 h-full w-72 max-w-[82vw] bg-[#f8f8f6] border-r border-stone-200/80 flex flex-col justify-between px-7 py-8 transition-transform duration-300 ease-out ${
+        className={`relative z-10 h-full w-72 max-w-[82vw] border-r flex flex-col justify-between px-7 py-8 transition-transform duration-300 ease-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
+        style={{
+          backgroundColor: 'var(--wf-bg)',
+          borderColor: 'var(--wf-border)',
+          paddingTop: 'calc(2rem + env(safe-area-inset-top, 0px))',
+        }}
       >
         <div>
           <div className="flex items-center justify-between mb-12">
-            <span className="font-serif text-xl text-[#000053] tracking-tight">
+            <span
+              className="font-serif text-xl tracking-tight"
+              style={{ color: 'var(--wf-text)' }}
+            >
               w. folio
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close menu"
-              className="text-xs tracking-[0.14em] uppercase text-stone-500 hover:text-[#000053] py-1 px-1 focus:outline-none"
+              className="text-xs tracking-[0.14em] uppercase hover:opacity-70 py-1 px-1 focus:outline-none"
+              style={{ color: 'var(--wf-text-muted)' }}
             >
               close ×
             </button>
@@ -86,18 +96,18 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({
                     onNavigate(item.key);
                     onClose();
                   }}
-                  className={`w-full flex items-baseline gap-4 py-1.5 text-left transition-colors focus:outline-none ${
-                    active
-                      ? 'text-[#000053]'
-                      : 'text-stone-400 hover:text-[#000053]'
-                  }`}
+                  className="w-full flex items-baseline gap-4 py-1.5 text-left transition-opacity hover:opacity-80 focus:outline-none"
+                  style={{ color: active ? 'var(--wf-text)' : 'var(--wf-text-subtle)' }}
                 >
-                  <span className="text-[11px] tracking-[0.16em] text-stone-400">
+                  <span
+                    className="text-[11px] tracking-[0.16em]"
+                    style={{ color: 'var(--wf-text-subtle)' }}
+                  >
                     {item.num}
                   </span>
                   <span
                     className={`font-serif text-2xl leading-none ${
-                      active ? 'underline underline-offset-8 decoration-[#000053]' : ''
+                      active ? 'underline underline-offset-8' : ''
                     }`}
                   >
                     {item.label}
@@ -108,8 +118,14 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({
           </nav>
         </div>
 
-        <div className="border-t border-stone-200/80 pt-6">
-          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-3">
+        <div
+          className="border-t pt-6"
+          style={{ borderColor: 'var(--wf-border)' }}
+        >
+          <p
+            className="text-[10px] tracking-[0.2em] uppercase mb-3"
+            style={{ color: 'var(--wf-text-subtle)' }}
+          >
             links
           </p>
           <div className="space-y-2">
@@ -119,10 +135,11 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between text-xs tracking-[0.06em] text-stone-600 hover:text-[#000053] transition-colors py-1"
+                className="flex items-center justify-between text-xs tracking-[0.06em] hover:opacity-70 transition-opacity py-1"
+                style={{ color: 'var(--wf-text-muted)' }}
               >
                 <span>{link.label}</span>
-                <span className="text-stone-400">↗</span>
+                <span style={{ color: 'var(--wf-text-subtle)' }}>↗</span>
               </a>
             ))}
           </div>

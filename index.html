@@ -2,7 +2,7 @@
 <html lang="zh-TW">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>w. folio</title>
 
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000053'%3E%3Ccircle cx='12' cy='12' r='2.5' /%3E%3Cpath d='M12 2C9.5 2 7.5 4 7.5 6.5C7.5 8.5 8.8 10.2 10.5 10.8C10.9 10.9 11.5 11 12 11C12.5 11 13.1 10.9 13.5 10.8C15.2 10.2 16.5 8.5 16.5 6.5C16.5 4 14.5 2 12 2Z' /%3E%3Cpath d='M12 22C14.5 22 16.5 20 16.5 17.5C16.5 15.5 15.2 13.8 13.5 13.2C13.1 13.1 12.5 13 12 13C11.5 13 10.9 13.1 10.5 13.2C8.8 13.8 7.5 15.5 7.5 17.5C7.5 20 9.5 22 12 22Z' /%3E%3Cpath d='M2 12C2 14.5 4 16.5 6.5 16.5C8.5 16.5 10.2 15.2 10.8 13.5C10.9 13.1 11 12.5 11 12C11 11.5 10.9 10.9 10.8 10.5C10.2 8.8 8.5 7.5 6.5 7.5C4 7.5 2 9.5 2 12Z' /%3E%3Cpath d='M22 12C22 9.5 20 7.5 17.5 7.5C15.5 7.5 13.8 8.8 13.2 10.5C13.1 10.9 13 11.5 13 12C13 12.5 13.1 13.1 13.2 13.5C13.8 15.2 15.5 16.5 17.5 16.5C20 16.5 22 14.5 22 12Z' /%3E%3C/svg%3E">
@@ -11,13 +11,15 @@
 
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#000046">
+    <meta name="theme-color" content="#000053">
 
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('wfolio_theme');
-          document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+          var saved = localStorage.getItem('wfolio_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'light');
         }
@@ -34,28 +36,37 @@
       :root {
         --font-title: 'Fraunces', 'Noto Serif TC', serif;
         --font-body: 'Noto Serif TC', serif;
-        --color-navy: #000053;
-        --color-gold: #C5A059;
-        --bg-page: #f8f8f6;
-        --text-primary: #000053;
-        --text-body: #2a2a26;
-        --text-muted: rgba(0, 0, 83, 0.56);
-        --noise-opacity: 0.032;
+        --wf-bg: #f8f8f6;
+        --wf-header-bg: rgba(248, 248, 246, 0.92);
+        --wf-text: #000053;
+        --wf-text-body: #333330;
+        --wf-text-muted: rgba(0, 0, 83, 0.56);
+        --wf-text-subtle: rgba(0, 0, 83, 0.42);
+        --wf-border: rgba(0, 0, 83, 0.12);
+        --wf-border-strong: rgba(0, 0, 83, 0.28);
+        --wf-surface: rgba(0, 0, 83, 0.045);
+        --wf-gold: #C5A059;
+        --wf-noise-opacity: 0.032;
       }
 
       [data-theme="dark"] {
-        --bg-page: #000046;
-        --text-primary: #f3f2ed;
-        --text-body: #f3f2ed;
-        --text-muted: rgba(243, 242, 237, 0.62);
-        --noise-opacity: 0.045;
+        --wf-bg: #000046;
+        --wf-header-bg: rgba(0, 0, 70, 0.92);
+        --wf-text: #f3f2ed;
+        --wf-text-body: rgba(243, 242, 237, 0.86);
+        --wf-text-muted: rgba(243, 242, 237, 0.62);
+        --wf-text-subtle: rgba(243, 242, 237, 0.46);
+        --wf-border: rgba(243, 242, 237, 0.14);
+        --wf-border-strong: rgba(243, 242, 237, 0.34);
+        --wf-surface: rgba(243, 242, 237, 0.07);
+        --wf-noise-opacity: 0.045;
       }
 
+      html,
       body {
+        background-color: #000053;
         font-family: var(--font-body) !important;
-        background-color: var(--bg-page);
-        color: var(--text-body);
-        transition: background-color 0.4s ease, color 0.3s ease;
+        color: var(--wf-text-body);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
       }
@@ -75,55 +86,9 @@
         height: 100vh;
         pointer-events: none;
         z-index: 50;
-        opacity: var(--noise-opacity);
+        opacity: var(--wf-noise-opacity);
         background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
       }
-
-      @keyframes kenBurns {
-        0% { transform: scale(1); }
-        100% { transform: scale(1.1); }
-      }
-      .animate-ken-burns { animation: kenBurns 20s ease-out infinite alternate; }
-
-      @keyframes titleReveal {
-        0% { opacity: 0; transform: translateY(20px) scale(0.98); filter: blur(8px); }
-        100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-      }
-      @keyframes subtitleReveal {
-        0% { opacity: 0; letter-spacing: 0.1em; transform: translateY(10px); }
-        100% { opacity: 0.8; letter-spacing: 0.25em; transform: translateY(0); }
-      }
-      @keyframes fadeInUp {
-        0% { opacity: 0; transform: translateY(15px); }
-        100% { opacity: 1; transform: translateY(0); }
-      }
-      @keyframes modalSlideUp {
-        0% { opacity: 0; transform: translateY(30px) scale(0.98); }
-        100% { opacity: 1; transform: translateY(0) scale(1); }
-      }
-      @keyframes modalSlideDown {
-        0% { opacity: 1; transform: translateY(0) scale(1); }
-        100% { opacity: 0; transform: translateY(24px) scale(0.98); }
-      }
-      @keyframes lightboxFadeIn {
-        0% { opacity: 0; }
-        100% { opacity: 1; }
-      }
-      @keyframes lightboxZoomIn {
-        0% { opacity: 0; transform: scale(0.95); }
-        100% { opacity: 1; transform: scale(1); }
-      }
-
-      .animate-title-reveal { animation: titleReveal 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      .animate-subtitle-reveal { opacity: 0; animation: subtitleReveal 2s cubic-bezier(0.16, 1, 0.3, 1) 0.6s forwards; }
-      .animate-fade-in-up { animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      .animate-modal-enter { animation: modalSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      .animate-modal-exit { animation: modalSlideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      .animate-lightbox-fade { animation: lightboxFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      .animate-lightbox-zoom { animation: lightboxZoomIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-
-      .text-shadow { text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
-      .text-shadow-lg { text-shadow: 0 4px 12px rgba(0,0,0,0.6); }
     </style>
   </head>
   <body class="h-screen w-screen overflow-hidden selection:bg-[#C5A059] selection:text-white">

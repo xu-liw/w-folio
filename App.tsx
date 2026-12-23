@@ -11,6 +11,19 @@ import { WORK_PROJECTS } from './data/works';
 import { INITIAL_ENTRIES, INITIAL_SETTINGS } from './data/entries';
 
 type TabKey = 'home' | 'works' | 'guide' | 'about';
+type ThemeMode = 'light' | 'dark';
+
+const getInitialTheme = (): ThemeMode => {
+  try {
+    const saved = localStorage.getItem('wfolio_theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+  } catch {
+  }
+  return 'light';
+};
 
 const getAssetUrl = (path: string): string => {
   if (!path) return '';
@@ -31,7 +44,11 @@ const renderContentBlocks = (blocks: any[]): React.ReactNode => {
     }
     if (block?.type === 'heading') {
       return (
-        <h3 key={index} className="font-serif text-lg text-[#000053] pt-2">
+        <h3
+          key={index}
+          className="font-serif text-lg pt-2"
+          style={{ color: 'var(--wf-text)' }}
+        >
           {block.text || block.content}
         </h3>
       );
@@ -48,7 +65,12 @@ const renderContentBlocks = (blocks: any[]): React.ReactNode => {
             className="w-full h-auto object-cover select-none"
           />
           {block.caption && (
-            <p className="text-xs text-stone-400 mt-1.5">{block.caption}</p>
+            <p
+              className="text-xs mt-1.5"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
+              {block.caption}
+            </p>
           )}
         </div>
       );
@@ -63,13 +85,30 @@ const renderContentBlocks = (blocks: any[]): React.ReactNode => {
 
 const Footer: React.FC = () => (
   <footer className="w-full py-6 px-5 text-center bg-transparent">
-    <p className="text-[11px] tracking-[0.08em] text-stone-400">
+    <p
+      className="text-[11px] tracking-[0.08em]"
+      style={{ color: 'var(--wf-text-subtle)' }}
+    >
       © 2026 w. folio. All Rights Reserved.
     </p>
   </footer>
 );
 
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('wfolio_theme', theme);
+    } catch {
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
   const guideEntries = useMemo(
     () =>
       INITIAL_ENTRIES.map((e: any) => ({
@@ -224,7 +263,11 @@ export function App() {
   return (
     <div
       ref={scrollContainerRef}
-      className="h-[100dvh] w-full overflow-y-auto overflow-x-hidden bg-[#f8f8f6] text-[#000053] flex flex-col"
+      className="h-[100dvh] w-full overflow-y-auto overflow-x-hidden flex flex-col transition-colors duration-300"
+      style={{
+        backgroundColor: 'var(--wf-bg)',
+        color: 'var(--wf-text)',
+      }}
     >
       <style>{`
         img {
@@ -284,6 +327,8 @@ export function App() {
       <Header
         onOpenMenu={() => setMenuOpen(true)}
         onGoHome={() => handleNavigate('home')}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         title="w. folio"
       />
 
@@ -294,7 +339,10 @@ export function App() {
         onNavigate={handleNavigate}
       />
 
-      <main className="pt-14 flex-1 w-full">
+      <main
+        className="flex-1 w-full"
+        style={{ paddingTop: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }}
+      >
         <div key={activeTab} className="wf-tab-enter">
           {activeTab === 'home' && (
             <HomePage

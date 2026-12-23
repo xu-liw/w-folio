@@ -30,6 +30,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const [visible, setVisible] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxVisible, setLightboxVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
@@ -40,6 +41,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
     }
     setActiveIndex(0);
     setLightboxOpen(false);
+    setLightboxVisible(false);
     setCopied(false);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -48,22 +50,25 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       scrollRef.current?.scrollTo({ top: 0 });
     });
 
+    return () => {
+      cancelAnimationFrame(raf);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [viewingEntry]);
+
+  useEffect(() => {
+    if (!viewingEntry) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (lightboxOpen) {
-          setLightboxOpen(false);
+          closeLightbox();
         } else {
           handleClose();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [viewingEntry, lightboxOpen]);
 
   const gallery = useMemo(() => {
@@ -87,7 +92,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       }
     };
 
-    pushIfValid(viewingEntry.coverImage || viewingEntry.cover || viewingEntry.image);
+    pushIfValid(viewingEntry.coverImage || viewingEntry.photoUrl || viewingEntry.cover || viewingEntry.image);
     const list =
       viewingEntry.gallery ||
       viewingEntry.images ||
@@ -101,6 +106,16 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   }, [viewingEntry, getAssetUrl]);
 
   if (!viewingEntry) return null;
+
+  const openLightbox = () => {
+    setLightboxOpen(true);
+    requestAnimationFrame(() => setLightboxVisible(true));
+  };
+
+  const closeLightbox = () => {
+    setLightboxVisible(false);
+    setTimeout(() => setLightboxOpen(false), 220);
+  };
 
   const handleClose = () => {
     setVisible(false);
@@ -166,38 +181,45 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const city = viewingEntry.city || '';
   const category = viewingEntry.category || viewingEntry.type || '';
   const address = viewingEntry.address || '';
-  const mapUrl = viewingEntry.mapUrl || viewingEntry.googleMapsUrl || viewingEntry.mapsUrl || '';
+  const mapUrl = viewingEntry.mapUrl || viewingEntry.mapLink || viewingEntry.googleMapsUrl || viewingEntry.mapsUrl || '';
   const date = viewingEntry.date || viewingEntry.visitedDate || '';
   const review = viewingEntry.review || viewingEntry.description || viewingEntry.summary || '';
-  const blocks = viewingEntry.contentBlocks || viewingEntry.content;
+  const blocks = viewingEntry.contentBlocks || viewingEntry.guideReview || viewingEntry.content;
 
   const metaParts = [category, country, city, date].filter(Boolean);
 
   const modalNode = (
     <div
-      className={`fixed inset-0 z-[90] flex flex-col bg-[#f8f8f6] transition-opacity duration-200 ${
+      className={`fixed inset-0 z-[90] flex flex-col transition-opacity duration-200 ${
         visible ? 'opacity-100' : 'opacity-0'
       }`}
+      style={{ backgroundColor: 'var(--wf-bg)' }}
       role="dialog"
       aria-modal="true"
     >
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto overscroll-contain"
-      >
-        <div className="sticky top-0 z-20 bg-[#f8f8f6]/95 backdrop-blur-md border-b border-stone-200/70">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain">
+        <div
+          className="sticky top-0 z-20 backdrop-blur-md border-b"
+          style={{
+            backgroundColor: 'var(--wf-header-bg)',
+            borderColor: 'var(--wf-border)',
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+          }}
+        >
           <div className="max-w-3xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
             <button
               type="button"
               onClick={handleClose}
-              className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity focus:outline-none"
+              className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity focus:outline-none"
+              style={{ color: 'var(--wf-text)' }}
             >
               ← back
             </button>
             <button
               type="button"
               onClick={handleShare}
-              className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity focus:outline-none"
+              className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity focus:outline-none"
+              style={{ color: 'var(--wf-text)' }}
             >
               {copied ? 'copied' : 'share'}
             </button>
@@ -210,12 +232,18 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           }`}
         >
           {metaParts.length > 0 && (
-            <p className="text-[11px] tracking-[0.16em] uppercase text-stone-400 mb-3">
+            <p
+              className="text-[11px] tracking-[0.16em] uppercase mb-3"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
               {metaParts.join(' · ')}
             </p>
           )}
 
-          <h2 className="font-serif text-3xl sm:text-4xl leading-tight text-[#000053] mb-3 break-words">
+          <h2
+            className="font-serif text-3xl sm:text-4xl leading-tight mb-3 break-words"
+            style={{ color: 'var(--wf-text)' }}
+          >
             {title}
           </h2>
 
@@ -230,8 +258,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           {currentImage ? (
             <div className="mb-8">
               <div
-                className="relative w-full aspect-[4/3] bg-stone-200/60 overflow-hidden cursor-zoom-in select-none"
-                onClick={() => setLightboxOpen(true)}
+                className="relative w-full aspect-[4/3] overflow-hidden cursor-zoom-in select-none"
+                style={{ backgroundColor: 'var(--wf-surface)' }}
+                onClick={openLightbox}
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
               >
@@ -250,7 +279,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   <button
                     type="button"
                     onClick={goPrev}
-                    className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity px-1 py-1"
+                    className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity px-1 py-1"
+                    style={{ color: 'var(--wf-text)' }}
                   >
                     ← prev
                   </button>
@@ -261,11 +291,11 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                         type="button"
                         onClick={() => setActiveIndex(idx)}
                         aria-label={`Photo ${idx + 1}`}
-                        className={`w-10 h-8 overflow-hidden shrink-0 border transition-all ${
-                          idx === activeIndex
-                            ? 'border-[#000053] opacity-100'
-                            : 'border-transparent opacity-45 hover:opacity-80'
-                        }`}
+                        className="w-10 h-8 overflow-hidden shrink-0 border transition-all"
+                        style={{
+                          borderColor: idx === activeIndex ? 'var(--wf-text)' : 'transparent',
+                          opacity: idx === activeIndex ? 1 : 0.45,
+                        }}
                       >
                         <img
                           src={imgSrc}
@@ -281,7 +311,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   <button
                     type="button"
                     onClick={goNext}
-                    className="text-xs tracking-[0.14em] uppercase text-[#000053] hover:opacity-65 transition-opacity px-1 py-1"
+                    className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity px-1 py-1"
+                    style={{ color: 'var(--wf-text)' }}
                   >
                     next →
                   </button>
@@ -297,9 +328,15 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           )}
 
           {(address || mapUrl) && (
-            <div className="border-y border-stone-200 py-4 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div
+              className="border-y py-4 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              style={{ borderColor: 'var(--wf-border)' }}
+            >
               {address && (
-                <p className="text-sm text-stone-600 leading-relaxed break-words">
+                <p
+                  className="text-sm leading-relaxed break-words"
+                  style={{ color: 'var(--wf-text-muted)' }}
+                >
                   {address}
                 </p>
               )}
@@ -308,7 +345,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   href={mapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs tracking-[0.14em] uppercase text-[#000053] border-b border-[#000053]/40 hover:border-[#000053] pb-0.5 self-start sm:self-center shrink-0 transition-colors"
+                  className="text-xs tracking-[0.14em] uppercase border-b pb-0.5 self-start sm:self-center shrink-0 hover:opacity-70 transition-opacity"
+                  style={{ color: 'var(--wf-text)', borderColor: 'var(--wf-border-strong)' }}
                 >
                   maps ↗
                 </a>
@@ -317,21 +355,36 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           )}
 
           {Array.isArray(blocks) && blocks.length > 0 && renderContentBlocks ? (
-            <div className="space-y-4 text-[15px] leading-[1.9] text-stone-700 font-serif">
+            <div
+              className="space-y-4 text-[15px] leading-[1.9] font-serif"
+              style={{ color: 'var(--wf-text-body)' }}
+            >
               {renderContentBlocks(blocks)}
             </div>
           ) : review ? (
-            <p className="text-[15px] leading-[1.9] text-stone-700 font-serif whitespace-pre-line">
+            <p
+              className="text-[15px] leading-[1.9] font-serif whitespace-pre-line"
+              style={{ color: 'var(--wf-text-body)' }}
+            >
               {review}
             </p>
           ) : (
-            <p className="text-sm text-stone-400 tracking-[0.06em]">
+            <p
+              className="text-sm tracking-[0.06em]"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
               暫無文字紀錄
             </p>
           )}
 
-          <footer className="mt-16 pt-6 border-t border-stone-200/70 text-center">
-            <p className="text-[11px] tracking-[0.08em] text-stone-400">
+          <footer
+            className="mt-16 pt-6 border-t text-center"
+            style={{ borderColor: 'var(--wf-border)' }}
+          >
+            <p
+              className="text-[11px] tracking-[0.08em]"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
               © 2026 w. folio. All Rights Reserved.
             </p>
           </footer>
@@ -340,8 +393,11 @@ export const EntryModal: React.FC<EntryModalProps> = ({
 
       {lightboxOpen && currentImage && (
         <div
-          className="fixed inset-0 z-[110] bg-black/92 flex items-center justify-center p-4 sm:p-8"
-          onClick={() => setLightboxOpen(false)}
+          className={`fixed inset-0 z-[110] backdrop-blur-md flex items-center justify-center p-4 sm:p-8 transition-opacity duration-200 ${
+            lightboxVisible ? 'opacity-100' : 'opacity-0'
+          }`}
+          style={{ backgroundColor: 'rgba(0, 0, 24, 0.72)' }}
+          onClick={closeLightbox}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
@@ -349,9 +405,10 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setLightboxOpen(false);
+              closeLightbox();
             }}
-            className="fixed top-5 right-5 z-[112] text-xs tracking-[0.16em] uppercase text-white/85 hover:text-white px-3 py-2"
+            className="fixed top-5 right-5 z-[112] text-xs tracking-[0.16em] uppercase text-white/90 hover:text-white px-3 py-2"
+            style={{ top: 'calc(1rem + env(safe-area-inset-top, 0px))' }}
           >
             close ×
           </button>
@@ -364,7 +421,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   e.stopPropagation();
                   goPrev();
                 }}
-                className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-[112] text-white/80 hover:text-white text-2xl px-3 py-4"
+                className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-[112] text-white/85 hover:text-white text-2xl px-3 py-4"
                 aria-label="Previous image"
               >
                 ‹
@@ -375,7 +432,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   e.stopPropagation();
                   goNext();
                 }}
-                className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-[112] text-white/80 hover:text-white text-2xl px-3 py-4"
+                className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-[112] text-white/85 hover:text-white text-2xl px-3 py-4"
                 aria-label="Next image"
               >
                 ›
@@ -390,11 +447,13 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
             onDragStart={(e) => e.preventDefault()}
-            className="max-w-full max-h-[88dvh] object-contain select-none"
+            className={`max-w-full max-h-[86dvh] object-contain select-none transition-transform duration-300 ease-out ${
+              lightboxVisible ? 'scale-100' : 'scale-95'
+            }`}
           />
 
           {hasMultiple && (
-            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 text-[11px] tracking-[0.18em] text-white/75">
+            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 text-[11px] tracking-[0.18em] text-white/80">
               {activeIndex + 1} / {gallery.length}
             </div>
           )}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WORK_PROJECTS, WorkProject } from '../data/works';
 import WorksSphere from '../components/WorksSphere';
 import { MagnifyingGlassIcon } from '../components/Icons';
@@ -14,12 +14,21 @@ interface HomePageProps {
   footer?: React.ReactNode;
 }
 
+interface WorkMarqueeItem {
+  id: string;
+  projectId: string;
+  src: string;
+  label: string;
+}
+
 const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'home', label: 'home' },
   { key: 'works', label: 'works' },
   { key: 'guide', label: 'guide' },
   { key: 'about', label: 'about' },
 ];
+
+const DRAG_THRESHOLD = 8;
 
 const isPlaceholderImage = (src?: string): boolean => {
   if (!src) return true;
@@ -43,12 +52,204 @@ const shuffleArray = <T,>(arr: T[]): T[] => {
 
 const buildMarqueeTrack = <T,>(items: T[], minHalfCount = 12): T[] => {
   if (items.length === 0) return [];
-  let half: T[] = [...items];
-  while (half.length < minHalfCount) {
-    half = [...half, ...items];
+  const base: T[] = [];
+  while (base.length < minHalfCount) {
+    base.push(...items);
   }
-  return [...half, ...half];
+  return [...base, ...base];
 };
+
+const getProjectCover = (project: WorkProject): string =>
+  (project as any).coverUrl || (project as any).coverImage || '';
+
+const getArtifactImage = (artifact: any): string =>
+  artifact?.imageUrl || artifact?.image || '';
+
+const getProjectRole = (project: WorkProject): string =>
+  (project as any).myRole || (project as any).role || '';
+
+interface MarqueeRowProps<T> {
+  items: T[];
+  direction: 'left' | 'right';
+  speedPxPerSec: number;
+  renderKey: (item: T, index: number) => string;
+  renderImageSrc: (item: T) => string;
+  renderLabel: (item: T) => string;
+  onSelect: (item: T) => void;
+  onImageError?: (item: T) => void;
+}
+
+function DraggableMarqueeRow<T>({
+  items,
+  direction,
+  speedPxPerSec,
+  renderKey,
+  renderImageSrc,
+  renderLabel,
+  onSelect,
+  onImageError,
+}: MarqueeRowProps<T>) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const offsetRef = useRef(0);
+  const hoveredRef = useRef(false);
+  const lastTriggerRef = useRef(0);
+  const dragRef = useRef({
+    active: false,
+    moved: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    pressedItem: null as T | null,
+  });
+
+  const triggerSelect = (item: T | null) => {
+    if (!item) return;
+    const now = performance.now();
+    if (now - lastTriggerRef.current < 260) return;
+    lastTriggerRef.current = now;
+    onSelect(item);
+  };
+
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - lastTime) / 1000;
+      lastTime = now;
+
+      const track = trackRef.current;
+      if (track) {
+        const halfWidth = track.scrollWidth / 2;
+        if (halfWidth > 0) {
+          if (!dragRef.current.active && !hoveredRef.current) {
+            const delta = speedPxPerSec * dt;
+            offsetRef.current += direction === 'left' ? -delta : delta;
+          }
+
+          while (offsetRef.current <= -halfWidth) {
+            offsetRef.current += halfWidth;
+          }
+          while (offsetRef.current > 0) {
+            offsetRef.current -= halfWidth;
+          }
+
+          track.style.transform = `translate3d(${offsetRef.current.toFixed(2)}px, 0, 0)`;
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [direction, speedPxPerSec, items.length]);
+
+  useEffect(() => {
+    const handleWindowPointerMove = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag.active || e.pointerId !== drag.pointerId) return;
+
+      const dx = e.clientX - drag.lastX;
+      drag.lastX = e.clientX;
+
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (dist > DRAG_THRESHOLD) {
+        drag.moved = true;
+      }
+
+      if (drag.moved) {
+        offsetRef.current += dx;
+      }
+    };
+
+    const handleWindowPointerUp = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag.active || e.pointerId !== drag.pointerId) return;
+
+      const wasMoved = drag.moved;
+      const pressedItem = drag.pressedItem;
+
+      drag.active = false;
+      drag.pointerId = -1;
+      drag.pressedItem = null;
+
+      if (!wasMoved && pressedItem) {
+        triggerSelect(pressedItem);
+      }
+    };
+
+    window.addEventListener('pointermove', handleWindowPointerMove);
+    window.addEventListener('pointerup', handleWindowPointerUp);
+    window.addEventListener('pointercancel', handleWindowPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      window.removeEventListener('pointerup', handleWindowPointerUp);
+      window.removeEventListener('pointercancel', handleWindowPointerUp);
+    };
+  }, []);
+
+  return (
+    <div
+      className="overflow-hidden w-full cursor-grab active:cursor-grabbing touch-pan-y select-none"
+      onMouseEnter={() => {
+        hoveredRef.current = true;
+      }}
+      onMouseLeave={() => {
+        hoveredRef.current = false;
+      }}
+      onPointerDown={(e) => {
+        dragRef.current.active = true;
+        dragRef.current.moved = false;
+        dragRef.current.pointerId = e.pointerId;
+        dragRef.current.startX = e.clientX;
+        dragRef.current.startY = e.clientY;
+        dragRef.current.lastX = e.clientX;
+        dragRef.current.pressedItem = null;
+      }}
+    >
+      <div
+        ref={trackRef}
+        className="flex w-max gap-3 sm:gap-4 px-2 will-change-transform"
+      >
+        {items.map((item, idx) => (
+          <button
+            key={renderKey(item, idx)}
+            type="button"
+            aria-label={renderLabel(item)}
+            onPointerDown={(e) => {
+              dragRef.current.active = true;
+              dragRef.current.moved = false;
+              dragRef.current.pointerId = e.pointerId;
+              dragRef.current.startX = e.clientX;
+              dragRef.current.startY = e.clientY;
+              dragRef.current.lastX = e.clientX;
+              dragRef.current.pressedItem = item;
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (dragRef.current.moved) return;
+              triggerSelect(item);
+            }}
+            className="w-36 sm:w-48 h-24 sm:h-32 shrink-0 overflow-hidden cursor-pointer focus:outline-none select-none"
+            style={{ backgroundColor: 'var(--wf-surface)' }}
+          >
+            <img
+              src={renderImageSrc(item)}
+              alt={renderLabel(item)}
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+              onError={() => onImageError?.(item)}
+              className="w-full h-full object-cover hover:scale-[1.04] transition-transform duration-500 select-none pointer-events-none"
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export const HomePage: React.FC<HomePageProps> = ({
   guideEntries,
@@ -59,58 +260,89 @@ export const HomePage: React.FC<HomePageProps> = ({
   footer,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [worksPaused, setWorksPaused] = useState(false);
-  const [guidePaused, setGuidePaused] = useState(false);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
 
-  const workMediaItems = useMemo(() => {
-    const list: Array<{
-      id: string;
-      src: string;
-      title: string;
-      subtitle: string;
-      projectId: string;
-    }> = [];
-
-    WORK_PROJECTS.forEach((project: WorkProject) => {
-      if (project.coverUrl) {
-        const coverSrc = getAssetUrl(project.coverUrl);
-        if (!isPlaceholderImage(coverSrc)) {
-          list.push({
-            id: `work-${project.id}-cover`,
-            src: coverSrc,
-            title: project.name,
-            subtitle: project.zhTitle || 'works',
-            projectId: project.id,
-          });
-        }
-      }
-
+  const candidateUrls = useMemo(() => {
+    const urls = new Set<string>();
+    WORK_PROJECTS.forEach((project) => {
+      const cover = getAssetUrl(getProjectCover(project));
+      if (!isPlaceholderImage(cover)) urls.add(cover);
       (project.artifacts || []).forEach((artifact) => {
-        if (!artifact.category || !artifact.imageUrl) return;
-        const artSrc = getAssetUrl(artifact.imageUrl);
-        if (isPlaceholderImage(artSrc)) return;
-        list.push({
-          id: `work-${project.id}-art-${artifact.id}`,
-          src: artSrc,
-          title: project.name,
-          subtitle: artifact.title || project.zhTitle || '',
-          projectId: project.id,
-        });
+        const artSrc = getAssetUrl(getArtifactImage(artifact));
+        if (!isPlaceholderImage(artSrc)) urls.add(artSrc);
       });
     });
+    guideEntries.forEach((entry) => {
+      if (String(entry.status || '').toLowerCase() === 'coming_soon') return;
+      const raw = entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
+      const src = raw ? getAssetUrl(raw) : '';
+      if (!isPlaceholderImage(src)) urls.add(src);
+    });
+    return Array.from(urls);
+  }, [guideEntries, getAssetUrl]);
 
-    return list;
-  }, [getAssetUrl]);
+  useEffect(() => {
+    let active = true;
+    candidateUrls.forEach((src) => {
+      if (loadedUrls[src] || brokenUrls[src]) return;
+      const img = new Image();
+      img.onload = () => {
+        if (!active) return;
+        setLoadedUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+      };
+      img.onerror = () => {
+        if (!active) return;
+        setBrokenUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+      };
+      img.src = src;
+    });
+    return () => {
+      active = false;
+    };
+  }, [candidateUrls, loadedUrls, brokenUrls]);
+
+  const markBrokenUrl = (src: string) => {
+    if (!src) return;
+    setBrokenUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  };
+
+  const realWorkItems = useMemo(() => {
+    const items: WorkMarqueeItem[] = [];
+    WORK_PROJECTS.forEach((project: WorkProject) => {
+      const coverSrc = getAssetUrl(getProjectCover(project));
+      if (!isPlaceholderImage(coverSrc) && loadedUrls[coverSrc] && !brokenUrls[coverSrc]) {
+        items.push({
+          id: `work-${project.id}`,
+          projectId: project.id,
+          src: coverSrc,
+          label: project.name,
+        });
+      }
+
+      (project.artifacts || []).forEach((artifact, idx) => {
+        const artSrc = getAssetUrl(getArtifactImage(artifact));
+        if (!isPlaceholderImage(artSrc) && loadedUrls[artSrc] && !brokenUrls[artSrc]) {
+          items.push({
+            id: `work-${project.id}-art-${artifact.id || idx}`,
+            projectId: project.id,
+            src: artSrc,
+            label: artifact.title ? `${project.name} - ${artifact.title}` : project.name,
+          });
+        }
+      });
+    });
+    return items;
+  }, [getAssetUrl, loadedUrls, brokenUrls]);
 
   const realGuideEntries = useMemo(() => {
     return guideEntries.filter((entry) => {
       if (String(entry.status || '').toLowerCase() === 'coming_soon') return false;
       const raw = entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
       const src = raw ? getAssetUrl(raw) : '';
-      return !isPlaceholderImage(src);
+      return !isPlaceholderImage(src) && Boolean(loadedUrls[src]) && !brokenUrls[src];
     });
-  }, [guideEntries, getAssetUrl]);
+  }, [guideEntries, getAssetUrl, loadedUrls, brokenUrls]);
 
   const sphereItems = useMemo(() => {
     const pool: Array<{
@@ -121,13 +353,29 @@ export const HomePage: React.FC<HomePageProps> = ({
       onClick: () => void;
     }> = [];
 
-    workMediaItems.forEach((item) => {
-      pool.push({
-        id: item.id,
-        src: item.src,
-        title: item.title,
-        subtitle: item.subtitle,
-        onClick: () => onOpenProject(item.projectId),
+    WORK_PROJECTS.forEach((project: WorkProject) => {
+      const coverSrc = getAssetUrl(getProjectCover(project));
+      if (!isPlaceholderImage(coverSrc) && loadedUrls[coverSrc] && !brokenUrls[coverSrc]) {
+        pool.push({
+          id: `work-${project.id}`,
+          src: coverSrc,
+          title: project.name,
+          subtitle: project.zhTitle || 'works',
+          onClick: () => onOpenProject(project.id),
+        });
+      }
+
+      (project.artifacts || []).forEach((artifact, idx) => {
+        const artSrc = getAssetUrl(getArtifactImage(artifact));
+        if (!isPlaceholderImage(artSrc) && loadedUrls[artSrc] && !brokenUrls[artSrc]) {
+          pool.push({
+            id: `work-${project.id}-art-${artifact.id || idx}`,
+            src: artSrc,
+            title: project.name,
+            subtitle: artifact.title || project.zhTitle || '',
+            onClick: () => onOpenProject(project.id),
+          });
+        }
       });
     });
 
@@ -143,19 +391,17 @@ export const HomePage: React.FC<HomePageProps> = ({
     });
 
     return shuffleArray(pool).slice(0, 10);
-  }, [workMediaItems, realGuideEntries, getAssetUrl, onOpenProject, onSelectEntry]);
+  }, [realGuideEntries, getAssetUrl, loadedUrls, brokenUrls, onOpenProject, onSelectEntry]);
 
-  const worksMarquee = useMemo(() => {
-    const visible = workMediaItems.filter((item) => !failedImages[item.id]);
-    return buildMarqueeTrack(visible, 12);
-  }, [workMediaItems, failedImages]);
+  const worksMarquee = useMemo(
+    () => buildMarqueeTrack(realWorkItems, 12),
+    [realWorkItems]
+  );
 
-  const guideMarquee = useMemo(() => {
-    const visible = realGuideEntries.filter(
-      (entry) => !failedImages[`guide-m-${entry.id}`]
-    );
-    return buildMarqueeTrack(visible, 12);
-  }, [realGuideEntries, failedImages]);
+  const guideMarquee = useMemo(
+    () => buildMarqueeTrack(realGuideEntries, 12),
+    [realGuideEntries]
+  );
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -166,9 +412,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         project.name,
         project.zhTitle,
         project.summary,
-        project.myRole,
+        getProjectRole(project),
         project.date,
-        project.categories.join(' '),
+        (project.categories || []).join(' '),
       ]
         .filter(Boolean)
         .join(' ')
@@ -183,7 +429,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         entry.country,
         entry.city,
         entry.address,
-        entry.cuisine,
+        entry.review,
+        entry.summary,
       ]
         .filter(Boolean)
         .join(' ')
@@ -197,103 +444,124 @@ export const HomePage: React.FC<HomePageProps> = ({
   const isSearching = searchQuery.trim().length > 0;
 
   return (
-    <div className="bg-[#f8f8f6] overflow-x-clip">
-      <style>{`
-        @keyframes wfMarqueeLeft {
-          0% { transform: translate3d(0, 0, 0); }
-          100% { transform: translate3d(-50%, 0, 0); }
-        }
-        @keyframes wfMarqueeRight {
-          0% { transform: translate3d(-50%, 0, 0); }
-          100% { transform: translate3d(0, 0, 0); }
-        }
-        .wf-marquee-left {
-          animation: wfMarqueeLeft 38s linear infinite;
-        }
-        .wf-marquee-right {
-          animation: wfMarqueeRight 42s linear infinite;
-        }
-      `}</style>
-
-      <section className="min-h-[calc(100dvh-3.5rem)] w-full max-w-6xl mx-auto px-5 sm:px-8 pt-8 md:pt-0 pb-8 flex flex-col justify-between md:grid md:grid-cols-[minmax(280px,380px)_1fr] md:items-center md:gap-12">
-        <div className="w-full max-w-md mx-auto md:mx-0">
-          <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl text-[#000053] text-center md:text-left tracking-tight mb-6">
+    <div
+      className="overflow-x-clip transition-colors duration-300"
+      style={{ backgroundColor: 'var(--wf-bg)' }}
+    >
+      <section className="min-h-[calc(100dvh-3.5rem)] w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 md:pt-12 pb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6 md:gap-12">
+        <div className="w-full md:w-[380px] lg:w-[420px] shrink-0 mx-auto md:mx-0">
+          <h1
+            className="hidden md:block font-serif text-5xl lg:text-6xl tracking-tight mb-7"
+            style={{ color: 'var(--wf-text)' }}
+          >
             w. folio
           </h1>
 
-          <div className="relative border-b border-stone-300/90 focus-within:border-[#000053] transition-colors mb-6">
-            <MagnifyingGlassIcon className="w-4 h-4 text-stone-400 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="search works & guide..."
-              className="w-full bg-transparent pl-7 pr-8 py-2 text-sm text-[#000053] placeholder:text-stone-400 focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-0 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#000053] px-2 py-1 text-sm"
-              >
-                ×
-              </button>
-            )}
-          </div>
-
           <nav
             aria-label="Primary sections"
-            className="w-full grid grid-cols-4 gap-2 text-center md:flex md:items-center md:justify-start md:gap-7 md:text-left"
+            className="w-full grid grid-cols-4 md:flex md:items-center md:gap-7 gap-2 text-center md:text-left mb-5"
           >
             {NAV_ITEMS.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 onClick={() => onNavigate(item.key)}
-                className={`text-xs tracking-[0.14em] uppercase py-1 transition-colors focus:outline-none ${
-                  item.key === 'home'
-                    ? 'text-[#000053] underline underline-offset-8 decoration-[#000053]'
-                    : 'text-stone-400 hover:text-[#000053]'
-                }`}
+                className="text-xs tracking-[0.14em] uppercase py-1 transition-colors focus:outline-none"
+                style={{
+                  color: item.key === 'home' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+                  textDecoration: item.key === 'home' ? 'underline' : 'none',
+                  textUnderlineOffset: '8px',
+                }}
               >
                 {item.label}
               </button>
             ))}
           </nav>
 
-          {isSearching && (
-            <div className="mt-8 space-y-6 max-h-[50dvh] overflow-y-auto pr-1">
+          <div
+            className="relative border-b transition-colors"
+            style={{ borderColor: 'var(--wf-border)' }}
+          >
+            <span
+              className="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none flex items-center"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
+              <MagnifyingGlassIcon className="w-4 h-4" />
+            </span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="search works & guide..."
+              className="w-full bg-transparent pl-7 pr-8 py-2 text-sm focus:outline-none"
+              style={{ color: 'var(--wf-text)' }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm"
+                style={{ color: 'var(--wf-text-subtle)' }}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex-1 w-full flex flex-col justify-center">
+          {isSearching ? (
+            <div className="max-w-xl w-full mx-auto md:ml-auto md:mr-0 py-4 space-y-8">
               {searchResults.works.length === 0 && searchResults.guide.length === 0 ? (
-                <p className="text-xs tracking-[0.22em] uppercase text-stone-400 py-4">
+                <p
+                  className="text-center text-xs tracking-[0.24em] uppercase py-12"
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
                   COMING SOON
                 </p>
               ) : (
                 <>
                   {searchResults.works.length > 0 && (
                     <div>
-                      <p className="text-[11px] tracking-[0.18em] uppercase text-stone-400 mb-2">
+                      <p
+                        className="text-[11px] tracking-[0.18em] uppercase mb-3"
+                        style={{ color: 'var(--wf-text-subtle)' }}
+                      >
                         works
                       </p>
-                      <div className="divide-y divide-stone-200/80">
+                      <div
+                        className="divide-y"
+                        style={{ borderColor: 'var(--wf-border)' }}
+                      >
                         {searchResults.works.map((project) => (
                           <button
                             key={project.id}
                             type="button"
                             onClick={() => onOpenProject(project.id)}
-                            className="w-full py-2.5 flex items-center justify-between gap-4 text-left hover:opacity-70 transition-opacity"
+                            className="w-full py-3 flex items-center justify-between gap-4 text-left hover:opacity-70 transition-opacity"
+                            style={{ borderColor: 'var(--wf-border)' }}
                           >
                             <div className="min-w-0">
-                              <p className="font-serif text-sm text-[#000053] truncate">
+                              <p
+                                className="font-serif text-sm truncate"
+                                style={{ color: 'var(--wf-text)' }}
+                              >
                                 {project.name}
                               </p>
                               {project.zhTitle && (
-                                <p className="text-xs text-stone-500 truncate">
+                                <p
+                                  className="text-xs truncate mt-0.5"
+                                  style={{ color: 'var(--wf-text-muted)' }}
+                                >
                                   {project.zhTitle}
                                 </p>
                               )}
                             </div>
-                            <span className="text-[11px] text-stone-400 shrink-0">
+                            <span
+                              className="text-[11px] shrink-0"
+                              style={{ color: 'var(--wf-text-subtle)' }}
+                            >
                               {project.date || '→'}
                             </span>
                           </button>
@@ -304,21 +572,34 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                   {searchResults.guide.length > 0 && (
                     <div>
-                      <p className="text-[11px] tracking-[0.18em] uppercase text-stone-400 mb-2">
+                      <p
+                        className="text-[11px] tracking-[0.18em] uppercase mb-3"
+                        style={{ color: 'var(--wf-text-subtle)' }}
+                      >
                         guide
                       </p>
-                      <div className="divide-y divide-stone-200/80">
+                      <div
+                        className="divide-y"
+                        style={{ borderColor: 'var(--wf-border)' }}
+                      >
                         {searchResults.guide.map((entry, idx) => (
                           <button
                             key={entry.id || idx}
                             type="button"
                             onClick={() => onSelectEntry(entry)}
-                            className="w-full py-2.5 flex items-center justify-between gap-4 text-left hover:opacity-70 transition-opacity"
+                            className="w-full py-3 flex items-center justify-between gap-4 text-left hover:opacity-70 transition-opacity"
+                            style={{ borderColor: 'var(--wf-border)' }}
                           >
-                            <span className="font-serif text-sm text-[#000053] truncate">
+                            <span
+                              className="font-serif text-sm truncate"
+                              style={{ color: 'var(--wf-text)' }}
+                            >
                               {entry.name || entry.title}
                             </span>
-                            <span className="text-[11px] text-stone-400 shrink-0">
+                            <span
+                              className="text-[11px] shrink-0"
+                              style={{ color: 'var(--wf-text-subtle)' }}
+                            >
                               {entry.country || '→'}
                             </span>
                           </button>
@@ -329,15 +610,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </>
               )}
             </div>
-          )}
-        </div>
-
-        <div className={`flex-1 flex flex-col justify-center mt-4 md:mt-0 ${isSearching ? 'hidden md:flex' : ''}`}>
-          {sphereItems.length > 0 ? (
-            <WorksSphere items={sphereItems} />
+          ) : sphereItems.length > 0 ? (
+            <WorksSphere items={sphereItems} size="hero" />
           ) : (
             <div className="py-20 text-center">
-              <p className="text-xs tracking-[0.26em] uppercase text-stone-400">
+              <p
+                className="text-xs tracking-[0.26em] uppercase"
+                style={{ color: 'var(--wf-text-subtle)' }}
+              >
                 COMING SOON
               </p>
             </div>
@@ -345,118 +625,75 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {!isSearching && (worksMarquee.length > 0 || guideMarquee.length > 0) && (
-        <div className="pt-8 pb-16 space-y-14 sm:space-y-18">
+      {!isSearching && (
+        <div className="pt-8 pb-16 space-y-16 sm:space-y-20">
           {worksMarquee.length > 0 && (
             <section className="space-y-5">
               <div className="max-w-6xl mx-auto px-5 sm:px-8 flex items-baseline justify-between">
-                <h2 className="font-serif text-2xl sm:text-3xl text-[#000053]">works</h2>
+                <h2
+                  className="font-serif text-2xl sm:text-3xl"
+                  style={{ color: 'var(--wf-text)' }}
+                >
+                  works
+                </h2>
                 <button
                   type="button"
                   onClick={() => onNavigate('works')}
-                  className="text-xs tracking-[0.16em] uppercase text-stone-500 hover:text-[#000053] transition-colors"
+                  className="text-xs tracking-[0.16em] uppercase hover:opacity-70 transition-opacity"
+                  style={{ color: 'var(--wf-text-muted)' }}
                 >
                   more →
                 </button>
               </div>
 
-              <div
-                className="overflow-hidden w-full cursor-pointer"
-                onClick={() => setWorksPaused((prev) => !prev)}
-                onMouseEnter={() => setWorksPaused(true)}
-                onMouseLeave={() => setWorksPaused(false)}
-              >
-                <div
-                  className="flex w-max gap-3 sm:gap-4 px-2 wf-marquee-left"
-                  style={{ animationPlayState: worksPaused ? 'paused' : 'running' }}
-                >
-                  {worksMarquee.map((item, idx) => (
-                    <button
-                      key={`${item.id}-${idx}`}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setWorksPaused(true);
-                        onOpenProject(item.projectId);
-                      }}
-                      aria-label={item.title}
-                      className="w-36 sm:w-48 h-24 sm:h-32 shrink-0 overflow-hidden bg-stone-200/60 focus:outline-none select-none"
-                    >
-                      <img
-                        src={item.src}
-                        alt={item.title}
-                        draggable={false}
-                        onError={() =>
-                          setFailedImages((prev) => ({ ...prev, [item.id]: true }))
-                        }
-                        onContextMenu={(e) => e.preventDefault()}
-                        onDragStart={(e) => e.preventDefault()}
-                        className="w-full h-full object-cover hover:scale-[1.04] transition-transform duration-500 select-none"
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <DraggableMarqueeRow
+                items={worksMarquee}
+                direction="left"
+                speedPxPerSec={34}
+                renderKey={(item, idx) => `${item.id}-${idx}`}
+                renderImageSrc={(item) => item.src}
+                renderLabel={(item) => item.label}
+                onSelect={(item) => onOpenProject(item.projectId)}
+                onImageError={(item) => markBrokenUrl(item.src)}
+              />
             </section>
           )}
 
           {guideMarquee.length > 0 && (
             <section className="space-y-5">
               <div className="max-w-6xl mx-auto px-5 sm:px-8 flex items-baseline justify-between">
-                <h2 className="font-serif text-2xl sm:text-3xl text-[#000053]">guide</h2>
+                <h2
+                  className="font-serif text-2xl sm:text-3xl"
+                  style={{ color: 'var(--wf-text)' }}
+                >
+                  guide
+                </h2>
                 <button
                   type="button"
                   onClick={() => onNavigate('guide')}
-                  className="text-xs tracking-[0.16em] uppercase text-stone-500 hover:text-[#000053] transition-colors"
+                  className="text-xs tracking-[0.16em] uppercase hover:opacity-70 transition-opacity"
+                  style={{ color: 'var(--wf-text-muted)' }}
                 >
                   more →
                 </button>
               </div>
 
-              <div
-                className="overflow-hidden w-full cursor-pointer"
-                onClick={() => setGuidePaused((prev) => !prev)}
-                onMouseEnter={() => setGuidePaused(true)}
-                onMouseLeave={() => setGuidePaused(false)}
-              >
-                <div
-                  className="flex w-max gap-3 sm:gap-4 px-2 wf-marquee-right"
-                  style={{ animationPlayState: guidePaused ? 'paused' : 'running' }}
-                >
-                  {guideMarquee.map((entry, idx) => {
-                    const raw =
-                      entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
-                    return (
-                      <button
-                        key={`${entry.id || 'g'}-${idx}`}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setGuidePaused(true);
-                          onSelectEntry(entry);
-                        }}
-                        aria-label={entry.name || entry.title || 'guide entry'}
-                        className="w-36 sm:w-48 h-24 sm:h-32 shrink-0 overflow-hidden bg-stone-200/60 focus:outline-none select-none"
-                      >
-                        <img
-                          src={getAssetUrl(raw)}
-                          alt={entry.name || entry.title || ''}
-                          draggable={false}
-                          onError={() =>
-                            setFailedImages((prev) => ({
-                              ...prev,
-                              [`guide-m-${entry.id}`]: true,
-                            }))
-                          }
-                          onContextMenu={(e) => e.preventDefault()}
-                          onDragStart={(e) => e.preventDefault()}
-                          className="w-full h-full object-cover hover:scale-[1.04] transition-transform duration-500 select-none"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <DraggableMarqueeRow
+                items={guideMarquee}
+                direction="right"
+                speedPxPerSec={32}
+                renderKey={(entry, idx) => `${entry.id || 'g'}-${idx}`}
+                renderImageSrc={(entry) =>
+                  getAssetUrl(entry.coverImage || entry.photoUrl || entry.cover || entry.image || '')
+                }
+                renderLabel={(entry) => entry.name || entry.title || 'guide entry'}
+                onSelect={(entry) => onSelectEntry(entry)}
+                onImageError={(entry) =>
+                  markBrokenUrl(
+                    getAssetUrl(entry.coverImage || entry.photoUrl || entry.cover || entry.image || '')
+                  )
+                }
+              />
             </section>
           )}
         </div>

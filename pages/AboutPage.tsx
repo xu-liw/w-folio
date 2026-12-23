@@ -35,13 +35,17 @@ export const AboutPage: React.FC<AboutPageProps> = ({
   onNavigate,
   footer,
 }) => {
-  const coverRaw = appSettings?.aboutCover || appSettings?.aboutHeroImage || '';
+  const coverRaw =
+    appSettings?.aboutCover || appSettings?.aboutCoverImageUrl || appSettings?.aboutHeroImage || '';
   const coverSrc = coverRaw ? getAssetUrl(coverRaw) : '';
   const hasRealCover = !isPlaceholderImage(coverSrc);
   const updatedDate = appSettings?.aboutUpdatedAt || '2026/12/22';
 
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] bg-[#f8f8f6] flex flex-col">
+    <div
+      className="min-h-[calc(100dvh-3.5rem)] flex flex-col transition-colors duration-300"
+      style={{ backgroundColor: 'var(--wf-bg)' }}
+    >
       <div className="relative w-full h-44 sm:h-60 overflow-hidden bg-gradient-to-br from-[#000053] via-[#06064a] to-[#0f103f] select-none">
         {hasRealCover && (
           <>
@@ -66,17 +70,29 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         </div>
       </div>
 
-      <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-16 flex-1">
-        <div className="flex items-baseline justify-between gap-4 border-b border-stone-200/80 pb-4 mb-8 flex-nowrap">
-          <span className="font-serif text-base sm:text-lg tracking-[0.08em] text-[#000053] whitespace-nowrap">
+      <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 pt-10 sm:pt-12 pb-16 flex-1">
+        <div
+          className="flex items-baseline justify-between gap-4 border-b pb-4 mb-8 flex-nowrap"
+          style={{ borderColor: 'var(--wf-border)' }}
+        >
+          <span
+            className="font-serif text-base sm:text-lg tracking-[0.08em] whitespace-nowrap"
+            style={{ color: 'var(--wf-text)' }}
+          >
             LIWEI HSU
           </span>
-          <span className="text-xs tracking-[0.1em] text-stone-400 whitespace-nowrap shrink-0">
+          <span
+            className="text-xs tracking-[0.1em] whitespace-nowrap shrink-0"
+            style={{ color: 'var(--wf-text-subtle)' }}
+          >
             {updatedDate}
           </span>
         </div>
 
-        <div className="font-serif text-[15px] sm:text-base leading-[1.95] text-stone-700 space-y-5">
+        <div
+          className="font-serif text-[15px] sm:text-base leading-[1.95] space-y-5"
+          style={{ color: 'var(--wf-text-body)' }}
+        >
           {appSettings?.aboutContent ? (
             Array.isArray(appSettings.aboutContent) ? (
               renderContentBlocks(appSettings.aboutContent)
@@ -90,8 +106,13 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           )}
         </div>
 
-        <div className="mt-14 pt-10 border-t border-stone-200/80 flex flex-col items-center gap-6">
-          <p className="font-serif text-lg text-[#000053]">w. folio</p>
+        <div
+          className="mt-14 pt-10 border-t flex flex-col items-center gap-6"
+          style={{ borderColor: 'var(--wf-border)' }}
+        >
+          <p className="font-serif text-lg" style={{ color: 'var(--wf-text)' }}>
+            w. folio
+          </p>
 
           <nav
             aria-label="Footer navigation"
@@ -102,25 +123,84 @@ export const AboutPage: React.FC<AboutPageProps> = ({
                 key={item.key}
                 type="button"
                 onClick={() => onNavigate(item.key)}
-                className={`text-xs tracking-[0.14em] uppercase py-1 transition-colors focus:outline-none ${
-                  item.key === 'about'
-                    ? 'text-[#000053] underline underline-offset-8 decoration-[#000053]'
-                    : 'text-stone-400 hover:text-[#000053]'
+                className={`text-xs tracking-[0.14em] uppercase py-1 transition-opacity hover:opacity-80 focus:outline-none ${
+                  item.key === 'about' ? 'underline underline-offset-8' : ''
                 }`}
+                style={{
+                  color: item.key === 'about' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+                }}
               >
                 {item.label}
               </button>
             ))}
           </nav>
 
-          <a
-            href="https://maps.app.goo.gl/RrxFB5mu65kwqmY68"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs tracking-[0.14em] uppercase text-[#000053] border-b border-[#000053]/40 hover:border-[#000053] pb-0.5 transition-colors"
-          >
-            Google Maps ↗
-          </a>
+          <div className="flex items-center justify-center gap-7 pt-1">
+            <a
+              href="https://www.youtube.com/@liwei180"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="YouTube"
+              className="hover:opacity-65 transition-opacity"
+              style={{ color: 'var(--wf-text)' }}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="w-5 h-5"
+              >
+                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814ZM9.545 15.568V8.432L15.818 12l-6.273 3.568Z" />
+              </svg>
+            </a>
+
+            <a
+              href="https://www.instagram.com/xu_liw/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              className="hover:opacity-65 transition-opacity"
+              style={{ color: 'var(--wf-text)' }}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="w-[18px] h-[18px]"
+              >
+                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069Zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073Zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324ZM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881Z" />
+              </svg>
+            </a>
+
+            <a
+              href="https://maps.app.goo.gl/RrxFB5mu65kwqmY68"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Google Maps"
+              className="hover:opacity-65 transition-opacity"
+              style={{ color: 'var(--wf-text)' }}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.7}
+                stroke="currentColor"
+                className="w-5 h-5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+                />
+              </svg>
+            </a>
+          </div>
         </div>
       </div>
 
