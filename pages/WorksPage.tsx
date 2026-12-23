@@ -492,7 +492,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
             {selectedProject.summary && (
               <div
                 className="mt-8 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line"
-                style={{ color: 'var(--wf-text-muted)' }}
+                style={{ color: 'var(--wf-text)' }}
               >
                 {selectedProject.summary}
               </div>
