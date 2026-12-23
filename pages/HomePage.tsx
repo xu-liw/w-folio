@@ -41,6 +41,15 @@ const shuffleArray = <T,>(arr: T[]): T[] => {
   return copy;
 };
 
+const buildMarqueeTrack = <T,>(items: T[], minHalfCount = 12): T[] => {
+  if (items.length === 0) return [];
+  let half: T[] = [...items];
+  while (half.length < minHalfCount) {
+    half = [...half, ...items];
+  }
+  return [...half, ...half];
+};
+
 export const HomePage: React.FC<HomePageProps> = ({
   guideEntries,
   getAssetUrl,
@@ -138,24 +147,14 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const worksMarquee = useMemo(() => {
     const visible = workMediaItems.filter((item) => !failedImages[item.id]);
-    if (visible.length === 0) return [];
-    const base =
-      visible.length < 4
-        ? [...visible, ...visible, ...visible, ...visible]
-        : visible;
-    return [...base, ...base];
+    return buildMarqueeTrack(visible, 12);
   }, [workMediaItems, failedImages]);
 
   const guideMarquee = useMemo(() => {
     const visible = realGuideEntries.filter(
       (entry) => !failedImages[`guide-m-${entry.id}`]
     );
-    if (visible.length === 0) return [];
-    const base =
-      visible.length < 4
-        ? [...visible, ...visible, ...visible]
-        : visible;
-    return [...base, ...base];
+    return buildMarqueeTrack(visible, 12);
   }, [realGuideEntries, failedImages]);
 
   const searchResults = useMemo(() => {
@@ -209,10 +208,10 @@ export const HomePage: React.FC<HomePageProps> = ({
           100% { transform: translate3d(0, 0, 0); }
         }
         .wf-marquee-left {
-          animation: wfMarqueeLeft 28s linear infinite;
+          animation: wfMarqueeLeft 38s linear infinite;
         }
         .wf-marquee-right {
-          animation: wfMarqueeRight 34s linear infinite;
+          animation: wfMarqueeRight 42s linear infinite;
         }
       `}</style>
 

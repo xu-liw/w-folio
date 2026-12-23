@@ -100,8 +100,6 @@ export const GuidePage: React.FC<GuidePageProps> = ({
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [searchQuery, setSearchQuery] = useState('');
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [pageCopied, setPageCopied] = useState(false);
 
   const countries = useMemo(() => {
@@ -113,42 +111,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   }, [entries]);
 
-  const requestLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationNotice('此裝置或瀏覽器不支援定位，已維持預設排序');
-      setSortMode('default');
-      return;
-    }
-
-    setLocating(true);
-    setLocationNotice(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserCoords({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
-        setSortMode('nearest');
-        setLocating(false);
-        setLocationNotice(null);
-      },
-      (err) => {
-        setLocating(false);
-        setSortMode('default');
-        if (err.code === err.PERMISSION_DENIED) {
-          setLocationNotice('未取得定位權限，請到瀏覽器設定開啟後再試');
-        } else if (err.code === err.TIMEOUT) {
-          setLocationNotice('定位逾時，已維持預設排序');
-        } else {
-          setLocationNotice('目前無法取得位置資訊，已維持預設排序');
-        }
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
-  };
-
   const handleSortChange = (nextMode: SortMode) => {
-    setLocationNotice(null);
     if (nextMode !== 'nearest') {
       setSortMode(nextMode);
       return;
@@ -159,7 +122,24 @@ export const GuidePage: React.FC<GuidePageProps> = ({
       return;
     }
 
-    requestLocation();
+    if (!navigator.geolocation) {
+      setSortMode('default');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setSortMode('nearest');
+      },
+      () => {
+        setSortMode('default');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
   };
 
   const handleSharePage = async () => {
@@ -342,25 +322,6 @@ export const GuidePage: React.FC<GuidePageProps> = ({
               </select>
             </div>
           </div>
-
-          {(locating || locationNotice || (sortMode === 'nearest' && userCoords)) && (
-            <div className="flex items-center gap-3 text-[11px] text-stone-500">
-              <span>
-                {locating
-                  ? '正在取得目前位置…'
-                  : locationNotice || '已依目前位置由近到遠排序'}
-              </span>
-              {!locating && sortMode === 'nearest' && (
-                <button
-                  type="button"
-                  onClick={requestLocation}
-                  className="text-[#000053] border-b border-[#000053]/40 hover:border-[#000053]"
-                >
-                  重新定位
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {filteredEntries.length === 0 ? (
