@@ -142,7 +142,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     myRole: '海報設計',
     medium: 'Canva, Ticket Stub Photography',
     categories: ['graphic'],
-    coverUrl: '/images/works/admission/cover.webp',
+    coverUrl: '/images/works/admission/cover.png',
     summary:
       '《ADMISSION》是視覺傳達設計課程的期中個人作業，一組 6 頁直式輪播圖（9:16）。作品以演唱會、展覽與機票的日常票根為物件隱喻，探討大學生在公共場合單獨行動的感受，並重新詮釋「Admit One」：打孔虛線對應舒適圈邊界、撕開動作對應打破依賴，留存的存根聯則記錄獨自經歷的完整記憶。\n\n設計決策上，保留具動作張力的撕裂設計；並在標題「Tear Alone the Line」的 Alone 後方加上半透明字母 g，避免雙關修辭被誤認為拼字錯誤。\n\n實際執行時，我測量了真實票券比例、在 Canva 中繪製幾何造型與打孔細節，並拍攝個人收藏的實體票根，再以三項格式塔原則應用：單一票券跨頁延伸建立延續性、傾斜缺口搭配閉合律呈現撕開動態，並以矩形框收納資訊形成共同區域。',
     liveUrl: 'https://xu-liw.github.io/-ADMISSION-/',
