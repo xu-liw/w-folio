@@ -11,6 +11,7 @@ interface HomePageProps {
   onNavigate: (tab: TabKey) => void;
   onOpenProject: (projectId: string) => void;
   onSelectEntry: (entry: any) => void;
+  isLoaderDone?: boolean;
   footer?: React.ReactNode;
 }
 
@@ -267,11 +268,25 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigate,
   onOpenProject,
   onSelectEntry,
+  isLoaderDone = true,
   footer,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [placeholderMode, setPlaceholderMode] = useState<'search' | 'tagline'>('search');
   const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!isLoaderDone) return;
+    setPlaceholderMode('search');
+    const showTaglineTimer = window.setTimeout(() => setPlaceholderMode('tagline'), 1500);
+    const backToSearchTimer = window.setTimeout(() => setPlaceholderMode('search'), 6000);
+    return () => {
+      window.clearTimeout(showTaglineTimer);
+      window.clearTimeout(backToSearchTimer);
+    };
+  }, [isLoaderDone]);
 
   const candidateUrls = useMemo(() => {
     const urls = new Set<string>();
@@ -455,6 +470,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [searchQuery, guideEntries]);
 
   const isSearching = searchQuery.trim().length > 0;
+  const showAnimatedPlaceholder = !searchQuery && !searchFocused;
 
   return (
     <div
@@ -464,23 +480,11 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 md:pt-12 pb-8 flex flex-col justify-start md:min-h-[calc(100dvh-3.5rem)] md:flex-row md:items-center md:justify-between gap-6 md:gap-12">
         <div className="w-full md:w-[380px] lg:w-[420px] shrink-0 mx-auto md:mx-0">
           <h1
-            className="hidden md:block font-serif text-5xl lg:text-6xl tracking-tight mb-2"
+            className="hidden md:block font-serif text-5xl lg:text-6xl tracking-tight mb-7"
             style={{ color: 'var(--wf-text)' }}
           >
             w. folio
           </h1>
-          <p
-            className="md:hidden text-center text-[11px] tracking-[0.18em] mb-4"
-            style={{ color: 'var(--wf-text-subtle)' }}
-          >
-            design &amp; notes by LIWEI
-          </p>
-          <p
-            className="hidden md:block text-xs tracking-[0.18em] mb-7"
-            style={{ color: 'var(--wf-text-subtle)' }}
-          >
-            design &amp; notes by LIWEI
-          </p>
 
           <nav
             aria-label="Primary sections"
@@ -513,11 +517,43 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               <MagnifyingGlassIcon className="w-4 h-4" />
             </span>
+
+            {showAnimatedPlaceholder && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-7 right-8 top-1/2 -translate-y-1/2 h-5 overflow-hidden flex items-center"
+              >
+                <span
+                  className={`absolute left-0 right-0 truncate text-sm transition-all duration-500 ease-out ${
+                    placeholderMode === 'search'
+                      ? 'opacity-100 translate-y-0'
+                      : 'opacity-0 -translate-y-2'
+                  }`}
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
+                  search works...
+                </span>
+                <span
+                  className={`absolute left-0 right-0 truncate text-xs tracking-[0.12em] transition-all duration-500 ease-out ${
+                    placeholderMode === 'tagline'
+                      ? 'opacity-100 translate-y-0'
+                      : 'opacity-0 translate-y-2'
+                  }`}
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
+                  design &amp; notes by LIWEI
+                </span>
+              </div>
+            )}
+
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="search works & guide..."
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              aria-label="Search works and guide"
+              placeholder=""
               className="w-full bg-transparent pl-7 pr-8 py-2 text-sm focus:outline-none"
               style={{ color: 'var(--wf-text)' }}
             />
@@ -724,6 +760,94 @@ export const HomePage: React.FC<HomePageProps> = ({
           )}
         </div>
       )}
+      <div className="flex items-center justify-center gap-7 pt-4 pb-2">
+        <a
+          href="https://www.youtube.com/@liwei180"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="YouTube"
+          className="hover:opacity-65 transition-opacity"
+          style={{ color: 'var(--wf-text)' }}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="w-5 h-5"
+          >
+            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814ZM9.545 15.568V8.432L15.818 12l-6.273 3.568Z" />
+          </svg>
+        </a>
+
+        <a
+          href="https://www.instagram.com/xu_liw/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Instagram"
+          className="hover:opacity-65 transition-opacity"
+          style={{ color: 'var(--wf-text)' }}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="w-[18px] h-[18px]"
+          >
+            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069Zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073Zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324ZM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881Z" />
+          </svg>
+        </a>
+
+        <a
+          href="https://maps.app.goo.gl/RrxFB5mu65kwqmY68"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Google Maps"
+          className="hover:opacity-65 transition-opacity"
+          style={{ color: 'var(--wf-text)' }}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={1.7}
+            stroke="currentColor"
+            className="w-5 h-5"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+            />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+            />
+          </svg>
+        </a>
+
+        <a
+          href="mailto:willy2005109@gmail.com"
+          aria-label="Email"
+          className="hover:opacity-65 transition-opacity"
+          style={{ color: 'var(--wf-text)' }}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={1.7}
+            stroke="currentColor"
+            className="w-5 h-5"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"
+            />
+          </svg>
+        </a>
+      </div>
 
       {footer}
     </div>

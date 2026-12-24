@@ -22,6 +22,7 @@ export interface WorkProject {
   date: string;
   isGroup: boolean;
   myRole: string;
+  medium?: string;
   categories: WorkCategory[];
   coverUrl: string;
   summary: string;
@@ -50,6 +51,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     date: '2026.12',
     isGroup: true,
     myRole: '策展規劃及網頁開發、海報設計',
+    medium: 'Google AI Studio, GitHub Pages, Adobe Illustrator, Adobe Photoshop',
     categories: ['digital', 'graphic'],
     coverUrl: '/images/works/shengxing-167/cover.jpg',
     summary:
@@ -79,6 +81,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     date: '2026.12',
     isGroup: false,
     myRole: '程式開發',
+    medium: 'Python, PyTorch (Faster R-CNN), PySide6',
     categories: ['digital'],
     coverUrl: '/images/works/printdefect-inspector/cover.jpg',
     summary:
@@ -102,6 +105,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     date: '2026.12',
     isGroup: true,
     myRole: '包裝背面設計、禮盒設計',
+    medium: 'Adobe Illustrator',
     categories: ['graphic'],
     coverUrl: '/images/works/nanjiang-xunwei/cover.webp',
     summary:
@@ -136,8 +140,9 @@ export const WORK_PROJECTS: WorkProject[] = [
     date: '2026.11',
     isGroup: false,
     myRole: '海報設計',
+    medium: 'Canva, Ticket Stub Photography',
     categories: ['graphic'],
-    coverUrl: '/images/works/admission/cover.jpg',
+    coverUrl: '/images/works/admission/cover.webp',
     summary:
       '《ADMISSION》是視覺傳達設計課程的期中個人作業，一組 6 頁直式輪播圖（9:16）。作品以演唱會、展覽與機票的日常票根為物件隱喻，探討大學生在公共場合單獨行動的感受，並重新詮釋「Admit One」：打孔虛線對應舒適圈邊界、撕開動作對應打破依賴，留存的存根聯則記錄獨自經歷的完整記憶。\n\n設計決策上，保留具動作張力的撕裂設計；並在標題「Tear Alone the Line」的 Alone 後方加上半透明字母 g，避免雙關修辭被誤認為拼字錯誤。\n\n實際執行時，我測量了真實票券比例、在 Canva 中繪製幾何造型與打孔細節，並拍攝個人收藏的實體票根，再以三項格式塔原則應用：單一票券跨頁延伸建立延續性、傾斜缺口搭配閉合律呈現撕開動態，並以矩形框收納資訊形成共同區域。',
     liveUrl: 'https://xu-liw.github.io/-ADMISSION-/',
@@ -154,6 +159,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     date: '2026.6',
     isGroup: true,
     myRole: '藝術總監、動畫、後期製作、音效設計',
+    medium: 'Studio Production, CapCut, Canva',
     categories: ['video', 'graphic'],
     coverUrl: '/images/works/the-party-lion/cover.jpg',
     summary:
@@ -193,6 +199,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     date: '2026.7',
     isGroup: true,
     myRole: '網站架設、內容規劃',
+    medium: 'Google AI Studio, GitHub Pages',
     categories: ['graphic', 'digital'],
     coverUrl: '/images/works/midwife/cover.jpg',
     summary:
@@ -210,5 +217,53 @@ export const WORK_PROJECTS: WorkProject[] = [
     credits: [
       { name: '王麗盈、柯子凡、陳薇芹', role: '內容規劃、臨床資料與問卷蒐集' },
     ],
+  },
+  {
+    id: 'draw-you-flowers',
+    number: '07',
+    name: 'Draw You Flowers',
+    zhTitle: '我把你畫成花',
+    date: '2025.12',
+    isGroup: false,
+    myRole: '繪圖',
+    medium: 'Oil Pastel on Pastel Paper',
+    categories: ['illustration'],
+    coverUrl: '/images/works/draw-you-flowers/cover.jpg',
+    summary:
+      '這是一幅用油性粉彩畫的夜間靜物。左上方掛著一顆大得有點誇張的滿月，光暈在深藍色夜空裡暈開，底下稍微泛白、帶點顆粒感的藍色桌面也映著一點月光。\n\n畫面中間放著一個曲線歪歪扭扭、比例很怪的暗紅色花瓶，瓶口和邊緣勾了亮橘紅色的線，底座墊著一圈放射狀的白色小盤。裡面插著隨手畫上的幾枝綠葉，夾著白花和兩朵黃色的小花，保留了油性粉彩厚實堆疊、露出紙紋的筆觸。\n\n月亮太大、花瓶很怪，花也只是單純地畫出來——所有不太合常理的比例湊在一起，反而莫名安靜又和諧。大概世界本來就是這個樣子吧。',
+    artifacts: [],
+    credits: [],
+  },
+  {
+    id: 'the-three-cottages',
+    number: '08',
+    name: 'The Three Cottages',
+    zhTitle: '三小屋',
+    date: '2025.12',
+    isGroup: false,
+    myRole: '繪圖',
+    medium: 'Colored Pencil on Drawing Paper',
+    categories: ['illustration'],
+    coverUrl: '/images/works/the-three-cottages/cover.jpg',
+    summary:
+      '這是一幅用色鉛筆畫的白川鄉「三小屋」。畫面下半部被一整片亮綠色的草地填滿，用直向的細密筆觸一層一層疊出陽光下的層次，上方則整齊地排列著三棟標誌性的合掌造茅草屋，屋頂邊緣帶點暖橘色的受光面，搭配後方深綠色的樹叢與淡藍色天空。\n\n把畫面留給大面積的綠地，屋子和白色的窗戶安靜地待在遠方，看起來像明信片一樣舒服。\n\n雖然畫都畫好了，白川鄉也是真的很想去啦，不過我也真的滿怕遇到熊的。',
+    artifacts: [],
+    credits: [],
+  },
+  {
+    id: 'fish',
+    number: '09',
+    name: 'Fish',
+    zhTitle: '我是一隻魚',
+    date: '2025.12',
+    isGroup: false,
+    myRole: '繪圖',
+    medium: 'Fineliner Pen on Drawing Paper',
+    categories: ['illustration'],
+    coverUrl: '/images/works/fish/cover.jpg',
+    summary:
+      '這是一幅用代針筆繪製的黑白禪繞畫，以類似小丑魚的輪廓為主角，在身體的不同區塊填滿完全不一樣的圖樣——頭部是密集的黑白幾何三角、前段疊著帶有排線的魚鱗與黑底白點的胸鰭，後半身則是視覺張力很強的放射狀黑白旋渦棋盤格，尾鰭再用交錯的斜線拼貼收尾，中間留了一段乾淨的白條紋加上細微點描，讓整隻魚在密集的線條裡不會顯得太滿。\n\n魚身兩旁穿插著帶點編織感的水草和圓弧狀的珊瑚，背景則用粗黑線分割出流動的區塊，分別填入不同方向的平行線與小圓點。\n\n如果這世界真的有長得這麼奇怪的魚，養在家裡客廳的水族箱裡應該會滿帥的。',
+    artifacts: [],
+    credits: [],
   },
 ];

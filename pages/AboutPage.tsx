@@ -10,11 +10,105 @@ interface AboutPageProps {
   footer?: React.ReactNode;
 }
 
+interface TimelineEntry {
+  zh: string;
+  en: string;
+}
+
+interface TimelineGroup {
+  year: string;
+  entries: TimelineEntry[];
+}
+
 const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'home', label: 'home' },
   { key: 'works', label: 'works' },
   { key: 'guide', label: 'guide' },
   { key: 'about', label: 'about' },
+];
+
+const AWARDS: TimelineGroup[] = [
+  {
+    year: '2026',
+    entries: [
+      {
+        zh: '臺師大實習故事競賽 圖文組 第一名《媽媽，成為母親的路上》',
+        en: '1st Place, Image/Text Category — NTNU Internship Story Competition',
+      },
+    ],
+  },
+  {
+    year: '2025',
+    entries: [
+      {
+        zh: '臺師大程式設計通識課程專題競賽 佳作《師大尋奇——什麼都找，什麼都不奇怪》',
+        en: 'Honorable Mention — NTNU General Programming Course Project Competition',
+      },
+    ],
+  },
+];
+
+const EXHIBITIONS: TimelineGroup[] = [
+  {
+    year: '2026',
+    entries: [
+      {
+        zh: '山線未眠 167｜1998 勝興・回憶舊山線線上策展',
+        en: 'Shengxing 167: 1998 Old Mountain Line (Online Exhibition)',
+      },
+    ],
+  },
+  {
+    year: '2025',
+    entries: [
+      {
+        zh: '詩意・詩境—文學跨界 × 數位轉譯（臺灣文學糧倉）',
+        en: 'Poetics & Poetic Realms — Literary Crossovers × Digital Translation, Taiwan Literature Hub',
+      },
+    ],
+  },
+];
+
+const EXPERIENCE: TimelineGroup[] = [
+  {
+    year: '2026',
+    entries: [
+      {
+        zh: '國立臺灣師範大學 健康促進與衛生教育學系 健康週｜廣宣股 股長',
+        en: 'Publicity Lead — Health Week, Dept. of Health Promotion & Health Education, NTNU',
+      },
+      {
+        zh: '國立臺灣師範大學 蘭陽同鄉校友會 蘭陽週｜美宣股 股長',
+        en: 'Visual Design Lead — Lanyang Week, NTNU Kavalan Club',
+      },
+      {
+        zh: '國立臺灣師範大學 蘭陽同鄉校友會 返鄉服務隊｜美宣股',
+        en: 'Visual Design Team — Return-to-Hometown Service Team, NTNU Kavalan Club',
+      },
+    ],
+  },
+  {
+    year: '2025',
+    entries: [
+      {
+        zh: '國立臺灣師範大學 健康促進與衛生教育學系 健康週｜廣宣股 股長',
+        en: 'Publicity Lead — Health Week, Dept. of Health Promotion & Health Education, NTNU',
+      },
+      {
+        zh: '國立臺灣師範大學 蘭陽同鄉校友會 蘭陽週｜美宣股 股長',
+        en: 'Visual Design Lead — Lanyang Week, NTNU Kavalan Club',
+      },
+    ],
+  },
+  {
+    year: '2024',
+    entries: [
+      {
+        zh: '國立臺灣師範大學 蘭陽同鄉校友會 蘭陽週｜美宣股',
+        en: 'Visual Design Team — Lanyang Week, NTNU Kavalan Club',
+      },
+    ],
+  },
 ];
 
 const isPlaceholderImage = (src?: string): boolean => {
@@ -27,6 +121,56 @@ const isPlaceholderImage = (src?: string): boolean => {
     lower.includes('placeholder')
   );
 };
+
+const TimelineSection: React.FC<{ title: string; groups: TimelineGroup[] }> = ({
+  title,
+  groups,
+}) => (
+  <section className="mt-12">
+    <div
+      className="flex items-baseline justify-between gap-4 border-b pb-4 mb-6 flex-nowrap"
+      style={{ borderColor: 'var(--wf-border)' }}
+    >
+      <span
+        className="font-serif text-base sm:text-lg tracking-[0.08em] whitespace-nowrap uppercase"
+        style={{ color: 'var(--wf-text)' }}
+      >
+        {title}
+      </span>
+    </div>
+
+    <div className="space-y-6">
+      {groups.map((group) => (
+        <div key={`${title}-${group.year}`} className="space-y-3">
+          <p
+            className="text-xs tracking-[0.14em]"
+            style={{ color: 'var(--wf-text-subtle)' }}
+          >
+            {group.year}
+          </p>
+          <div className="space-y-3.5">
+            {group.entries.map((entry, idx) => (
+              <div key={`${title}-${group.year}-${idx}`} className="space-y-0.5">
+                <p
+                  className="font-serif text-[15px] sm:text-base leading-snug"
+                  style={{ color: 'var(--wf-text)' }}
+                >
+                  {entry.zh}
+                </p>
+                <p
+                  className="text-xs sm:text-[13px] leading-relaxed"
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
+                  {entry.en}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  </section>
+);
 
 export const AboutPage: React.FC<AboutPageProps> = ({
   appSettings,
@@ -49,26 +193,23 @@ export const AboutPage: React.FC<AboutPageProps> = ({
     >
       <div className="relative w-full h-44 sm:h-60 overflow-hidden bg-gradient-to-br from-[#000053] via-[#06064a] to-[#0f103f] select-none">
         {hasRealCover && (
-          <>
-            <img
-              src={coverSrc}
-              alt="about"
-              draggable={false}
-              onContextMenu={(e) => e.preventDefault()}
-              onDragStart={(e) => e.preventDefault()}
-              onLoad={() => setCoverLoaded(true)}
-              className={`w-full h-full object-cover select-none transition-opacity duration-500 ${
-                coverLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-            <div className="absolute inset-0 bg-[#000053]/45" />
-          </>
+          <img
+            src={coverSrc}
+            alt="about"
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            onLoad={() => setCoverLoaded(true)}
+            className={`w-full h-full object-cover select-none transition-opacity duration-500 ${
+              coverLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
         )}
-        <div className="absolute inset-0 max-w-3xl mx-auto px-5 sm:px-8 flex flex-col justify-end pb-7">
+        <div className="absolute inset-0 max-w-3xl mx-auto px-5 sm:px-8 flex flex-col justify-end pb-7 drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)]">
           <h1 className="font-serif text-3xl sm:text-4xl text-white tracking-tight">
             about
           </h1>
-          <p className="text-xs tracking-[0.18em] text-white/75 mt-1">
+          <p className="text-xs tracking-[0.18em] text-white/90 mt-1">
             w. folio
           </p>
         </div>
@@ -109,6 +250,10 @@ export const AboutPage: React.FC<AboutPageProps> = ({
             </p>
           )}
         </div>
+
+        <TimelineSection title="AWARDS" groups={AWARDS} />
+        <TimelineSection title="EXHIBITIONS" groups={EXHIBITIONS} />
+        <TimelineSection title="EXPERIENCE" groups={EXPERIENCE} />
 
         <div
           className="mt-14 pt-10 border-t flex flex-col items-center gap-6"

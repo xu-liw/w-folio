@@ -12,14 +12,6 @@ interface WorksPageProps {
   footer?: React.ReactNode;
 }
 
-interface IndexItem {
-  id: string;
-  project: WorkProject;
-  src: string;
-  title: string;
-  subtitle: string;
-}
-
 const CATEGORIES: Array<{ key: 'all' | WorkCategory; label: string }> = [
   { key: 'all', label: 'all' },
   { key: 'graphic', label: 'graphic' },
@@ -44,15 +36,21 @@ const getInitialViewMode = (): 'space' | 'index' => {
 const getInitialCategory = (): 'all' | WorkCategory => {
   try {
     const saved = window.sessionStorage.getItem(CAT_STORAGE_KEY);
-    if (CATEGORIES.some((c) => c.key === saved)) {
-      return saved as 'all' | WorkCategory;
+    if (
+      saved === 'all' ||
+      saved === 'graphic' ||
+      saved === 'digital' ||
+      saved === 'video' ||
+      saved === 'illustration'
+    ) {
+      return saved;
     }
   } catch {
   }
   return 'all';
 };
 
-const getInitialVisited = (): string[] => {
+const getVisitedWorkIds = (): string[] => {
   try {
     const raw = window.localStorage.getItem(VISITED_STORAGE_KEY);
     if (!raw) return [];
@@ -126,7 +124,6 @@ export const WorksPage: React.FC<WorksPageProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'space' | 'index'>(getInitialViewMode);
   const [activeCategory, setActiveCategory] = useState<'all' | WorkCategory>(getInitialCategory);
-  const [visitedIds, setVisitedIds] = useState<string[]>(getInitialVisited);
   const [searchQuery, setSearchQuery] = useState('');
   const [localSelectedId, setLocalSelectedId] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -136,6 +133,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   const [lightboxVisible, setLightboxVisible] = useState(false);
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
   const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
+  const [visitedIds, setVisitedIds] = useState<string[]>(getVisitedWorkIds);
   const modalScrollRef = useRef<HTMLDivElement>(null);
   const nextTimerRef = useRef<number | null>(null);
 
@@ -146,14 +144,6 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     if (!activeProjectId) return null;
     return WORK_PROJECTS.find((p) => p.id === activeProjectId) || null;
   }, [activeProjectId]);
-
-  useEffect(() => {
-    return () => {
-      if (nextTimerRef.current !== null) {
-        window.clearTimeout(nextTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     try {
@@ -170,54 +160,12 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   }, [activeCategory]);
 
   useEffect(() => {
-    if (!selectedProject) return;
-    setVisitedIds((prev) => {
-      if (prev.includes(selectedProject.id)) return prev;
-      const next = [...prev, selectedProject.id];
-      try {
-        window.localStorage.setItem(VISITED_STORAGE_KEY, JSON.stringify(next));
-      } catch {
+    return () => {
+      if (nextTimerRef.current !== null) {
+        window.clearTimeout(nextTimerRef.current);
       }
-      return next;
-    });
-  }, [selectedProject]);
-
-  const nextProject = useMemo(() => {
-    if (!selectedProject) return null;
-    const effectiveVisited = new Set(visitedIds);
-    effectiveVisited.add(selectedProject.id);
-
-    const unvisited = WORK_PROJECTS.filter((p) => !effectiveVisited.has(p.id));
-    if (unvisited.length === 0) return null;
-
-    const seenCategories = new Set<WorkCategory>();
-    WORK_PROJECTS.forEach((p) => {
-      if (effectiveVisited.has(p.id)) {
-        p.categories.forEach((c) => seenCategories.add(c));
-      }
-    });
-
-    const currentCategories = new Set<WorkCategory>(selectedProject.categories);
-
-    const byNumber = [...unvisited].sort((a, b) => {
-      const na = Number(a.number);
-      const nb = Number(b.number);
-      if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
-      return 0;
-    });
-
-    const withUnseenCategory = byNumber.find((p) =>
-      p.categories.some((c) => !seenCategories.has(c))
-    );
-    if (withUnseenCategory) return withUnseenCategory;
-
-    const withDifferentCategory = byNumber.find((p) =>
-      p.categories.some((c) => !currentCategories.has(c))
-    );
-    if (withDifferentCategory) return withDifferentCategory;
-
-    return byNumber[0];
-  }, [selectedProject, visitedIds]);
+    };
+  }, []);
 
   const markBrokenUrl = (src: string) => {
     if (!src) return;
@@ -240,9 +188,17 @@ export const WorksPage: React.FC<WorksPageProps> = ({
       return;
     }
     setPreviewMode('image');
+    setVisitedIds((prev) => {
+      if (prev.includes(selectedProject.id)) return prev;
+      const next = [...prev, selectedProject.id];
+      try {
+        window.localStorage.setItem(VISITED_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+      }
+      return next;
+    });
     const raf = requestAnimationFrame(() => {
       setModalVisible(true);
-      setNextTransitioning(false);
       modalScrollRef.current?.scrollTo({ top: 0 });
     });
     return () => cancelAnimationFrame(raf);
@@ -283,15 +239,16 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     }
   };
 
-  const handleGoNextProject = (project: WorkProject) => {
+  const handleNextProject = (project: WorkProject) => {
     if (nextTransitioning) return;
     setNextTransitioning(true);
     if (nextTimerRef.current !== null) {
       window.clearTimeout(nextTimerRef.current);
     }
     nextTimerRef.current = window.setTimeout(() => {
+      modalScrollRef.current?.scrollTo({ top: 0 });
       handleOpenProject(project);
-      modalScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+      setNextTransitioning(false);
       nextTimerRef.current = null;
     }, 180);
   };
@@ -316,7 +273,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     setTimeout(() => setLightboxImage(null), 180);
   };
 
-  const handleShareProject = async (project: WorkProject) => {
+  const handleShare = async (project: WorkProject) => {
     const url = new URL(window.location.href);
     url.searchParams.set('tab', 'works');
     url.searchParams.set('project', project.id);
@@ -350,6 +307,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
         project.zhTitle,
         project.summary,
         getProjectRole(project),
+        project.medium || '',
         project.date,
         project.categories.join(' '),
         (project.artifacts || []).map((a) => `${a.title || ''} ${a.caption || ''}`).join(' '),
@@ -361,32 +319,6 @@ export const WorksPage: React.FC<WorksPageProps> = ({
       return text.includes(q);
     });
   }, [activeCategory, searchQuery]);
-
-  const indexItems = useMemo(() => {
-    const items: IndexItem[] = [];
-    filteredProjects.forEach((project) => {
-      items.push({
-        id: project.id,
-        project,
-        src: getAssetUrl(getProjectCover(project)),
-        title: getPrimaryTitle(project),
-        subtitle: getSecondaryTitle(project) || project.date,
-      });
-
-      (project.artifacts || []).forEach((artifact, idx) => {
-        if (artifact.featured !== true) return;
-        if (activeCategory !== 'all' && artifact.category && artifact.category !== activeCategory) return;
-        items.push({
-          id: `${project.id}-art-${artifact.id || idx}`,
-          project,
-          src: getAssetUrl(getArtifactImage(artifact)),
-          title: artifact.title || getPrimaryTitle(project),
-          subtitle: getPrimaryTitle(project),
-        });
-      });
-    });
-    return items;
-  }, [filteredProjects, activeCategory, getAssetUrl]);
 
   const sphereItems = useMemo(() => {
     const items: Array<{ id: string; src: string; title: string; subtitle: string; onClick: () => void }> = [];
@@ -409,14 +341,64 @@ export const WorksPage: React.FC<WorksPageProps> = ({
         items.push({
           id: `${project.id}-art-${artifact.id || idx}`,
           src: artSrc,
-          title: artifact.title || getPrimaryTitle(project),
-          subtitle: getPrimaryTitle(project),
+          title: getPrimaryTitle(project),
+          subtitle: artifact.title || getSecondaryTitle(project),
           onClick: () => handleOpenProject(project),
         });
       });
     });
     return items;
   }, [filteredProjects, activeCategory, getAssetUrl, brokenUrls]);
+
+  const indexItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      src: string;
+      title: string;
+      subtitle: string;
+      missing: boolean;
+      onClick: () => void;
+    }> = [];
+    filteredProjects.forEach((project) => {
+      const coverSrc = getAssetUrl(getProjectCover(project));
+      items.push({
+        id: `${project.id}-cover`,
+        src: coverSrc,
+        title: getPrimaryTitle(project),
+        subtitle: getSecondaryTitle(project) || project.date,
+        missing: isMissingImage(coverSrc),
+        onClick: () => handleOpenProject(project),
+      });
+      (project.artifacts || []).forEach((artifact, idx) => {
+        if (artifact.featured !== true) return;
+        if (activeCategory !== 'all' && artifact.category && artifact.category !== activeCategory) return;
+        const artSrc = getAssetUrl(getArtifactImage(artifact));
+        const missing = isMissingImage(artSrc);
+        if (missing) return;
+        items.push({
+          id: `${project.id}-art-${artifact.id || idx}`,
+          src: artSrc,
+          title: artifact.title || getPrimaryTitle(project),
+          subtitle: getPrimaryTitle(project),
+          missing,
+          onClick: () => handleOpenProject(project),
+        });
+      });
+    });
+    return items;
+  }, [filteredProjects, activeCategory, getAssetUrl, brokenUrls]);
+
+  const nextProject = useMemo(() => {
+    if (!selectedProject) return null;
+    const unvisited = WORK_PROJECTS.filter(
+      (p) => p.id !== selectedProject.id && !visitedIds.includes(p.id)
+    );
+    if (unvisited.length === 0) return null;
+    const differentCat = unvisited.find(
+      (p) => !p.categories.some((cat) => selectedProject.categories.includes(cat))
+    );
+    return differentCat || unvisited[0];
+  }, [selectedProject, visitedIds]);
 
   const effectiveViewMode = searchQuery.trim().length > 0 ? 'index' : viewMode;
   const selectedCoverSrc = selectedProject ? getAssetUrl(getProjectCover(selectedProject)) : '';
@@ -447,7 +429,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
       >
         <style>{`
           @keyframes wfWorkSlideIn {
-            0% { opacity: 0; transform: translate3d(18px, 0, 0); }
+            0% { opacity: 0; transform: translate3d(20px, 0, 0); }
             100% { opacity: 1; transform: translate3d(0, 0, 0); }
           }
           .wf-work-slide-in {
@@ -472,7 +454,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                 type="button"
                 onClick={handleCloseProject}
                 aria-label="Close project"
-                className="text-xl leading-none px-1 hover:opacity-65 transition-opacity"
+                className="text-xl leading-none px-1 py-1 hover:opacity-65 transition-opacity"
                 style={{ color: 'var(--wf-text)' }}
               >
                 ×
@@ -482,8 +464,12 @@ export const WorksPage: React.FC<WorksPageProps> = ({
 
           <article
             key={selectedProject.id}
-            className={`wf-work-slide-in max-w-4xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] transition-all duration-[180ms] ease-out ${
-              nextTransitioning ? 'opacity-0 -translate-x-4' : 'opacity-100 translate-x-0'
+            className={`max-w-4xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] transition-all duration-200 ${
+              nextTransitioning
+                ? 'opacity-0 -translate-x-4'
+                : modalVisible
+                  ? 'wf-work-slide-in'
+                  : 'opacity-0 translate-y-3'
             }`}
           >
             <header className="space-y-2 pb-6 border-b" style={{ borderColor: 'var(--wf-border)' }}>
@@ -493,9 +479,9 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                 </p>
                 <button
                   type="button"
-                  onClick={() => handleShareProject(selectedProject)}
+                  onClick={() => handleShare(selectedProject)}
                   aria-label="Share project"
-                  className="inline-flex items-center shrink-0 hover:opacity-65 transition-opacity focus:outline-none"
+                  className="shrink-0 p-1 -mr-1 hover:opacity-65 transition-opacity"
                   style={{ color: 'var(--wf-text-subtle)' }}
                 >
                   <svg
@@ -509,7 +495,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z"
+                      d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
                     />
                   </svg>
                 </button>
@@ -551,6 +537,16 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                   </p>
                   <p className="text-sm" style={{ color: 'var(--wf-text)' }}>
                     {getProjectRole(selectedProject)}
+                  </p>
+                </div>
+              )}
+              {selectedProject.medium && (
+                <div className="col-span-2 sm:col-span-3">
+                  <p className="text-[10px] tracking-[0.2em] uppercase mb-1" style={{ color: 'var(--wf-text-subtle)' }}>
+                    medium
+                  </p>
+                  <p className="text-sm" style={{ color: 'var(--wf-text)' }}>
+                    {selectedProject.medium}
                   </p>
                 </div>
               )}
@@ -673,7 +669,9 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               ) : hasRealCover ? (
                 <button
                   type="button"
-                  onClick={() => setLightboxImage({ src: selectedCoverSrc, title: getPrimaryTitle(selectedProject) })}
+                  onClick={() =>
+                    setLightboxImage({ src: selectedCoverSrc, title: getPrimaryTitle(selectedProject) })
+                  }
                   className="w-full block overflow-hidden focus:outline-none cursor-zoom-in"
                   style={{ backgroundColor: 'var(--wf-surface)' }}
                 >
@@ -787,23 +785,20 @@ export const WorksPage: React.FC<WorksPageProps> = ({
             )}
 
             {nextProject && (
-              <div
-                className="mt-14 pt-8 border-t flex justify-end"
-                style={{ borderColor: 'var(--wf-border)' }}
-              >
+              <div className="mt-14 pt-8 border-t flex justify-end" style={{ borderColor: 'var(--wf-border)' }}>
                 <button
                   type="button"
-                  onClick={() => handleGoNextProject(nextProject)}
-                  className="group text-right focus:outline-none hover:opacity-70 transition-opacity"
+                  onClick={() => handleNextProject(nextProject)}
+                  className="group text-right focus:outline-none"
                 >
                   <span
-                    className="block text-[10px] tracking-[0.2em] uppercase mb-1"
+                    className="block text-[10px] tracking-[0.2em] uppercase mb-1 group-hover:opacity-65 transition-opacity"
                     style={{ color: 'var(--wf-text-subtle)' }}
                   >
-                    NEXT →
+                    next →
                   </span>
                   <span
-                    className="font-serif text-lg sm:text-xl"
+                    className="font-serif text-lg sm:text-2xl group-hover:opacity-65 transition-opacity"
                     style={{ color: 'var(--wf-text)' }}
                   >
                     {getPrimaryTitle(nextProject)}
@@ -956,51 +951,48 @@ export const WorksPage: React.FC<WorksPageProps> = ({
             )
           ) : indexItems.length > 0 ? (
             <div className="grid grid-cols-3 gap-x-3 sm:gap-x-6 gap-y-6 sm:gap-y-10 pt-2">
-              {indexItems.map((item) => {
-                const missing = isMissingImage(item.src);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleOpenProject(item.project)}
-                    className="group flex flex-col items-center text-center focus:outline-none"
+              {indexItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  className="group flex flex-col items-center text-center focus:outline-none"
+                >
+                  <div
+                    className={`w-full h-24 sm:h-40 md:h-44 overflow-hidden flex items-center justify-center ${
+                      item.missing ? 'bg-[#000046]' : ''
+                    }`}
+                    style={item.missing ? undefined : { backgroundColor: 'transparent' }}
                   >
-                    <div
-                      className={`w-full h-24 sm:h-40 md:h-44 overflow-hidden flex items-center justify-center ${
-                        missing ? 'bg-[#000046]' : ''
-                      }`}
-                      style={missing ? undefined : { backgroundColor: 'transparent' }}
-                    >
-                      {missing ? (
-                        <span className="font-serif text-[9px] sm:text-xs tracking-[0.14em] uppercase text-white text-center px-1">
-                          COMING SOON
-                        </span>
-                      ) : (
-                        <img
-                          src={item.src}
-                          alt={item.title}
-                          draggable={false}
-                          onContextMenu={(e) => e.preventDefault()}
-                          onDragStart={(e) => e.preventDefault()}
-                          onLoad={() => markLoadedUrl(item.src)}
-                          onError={() => markBrokenUrl(item.src)}
-                          className={`max-w-full max-h-full w-auto h-auto object-contain block group-hover:scale-[1.03] transition-all duration-500 ${
-                            loadedUrls[item.src] ? 'opacity-100' : 'opacity-0'
-                          }`}
-                        />
-                      )}
-                    </div>
-                    <div className="mt-2 w-full space-y-0.5 text-center">
-                      <p className="font-serif text-xs sm:text-sm truncate" style={{ color: 'var(--wf-text)' }}>
-                        {item.title}
-                      </p>
-                      <p className="text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--wf-text-subtle)' }}>
-                        {item.subtitle}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+                    {item.missing ? (
+                      <span className="font-serif text-[9px] sm:text-xs tracking-[0.14em] uppercase text-white text-center px-1">
+                        COMING SOON
+                      </span>
+                    ) : (
+                      <img
+                        src={item.src}
+                        alt={item.title}
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
+                        onDragStart={(e) => e.preventDefault()}
+                        onLoad={() => markLoadedUrl(item.src)}
+                        onError={() => markBrokenUrl(item.src)}
+                        className={`max-w-full max-h-full w-auto h-auto object-contain block group-hover:scale-[1.03] transition-all duration-500 ${
+                          loadedUrls[item.src] ? 'opacity-100' : 'opacity-0'
+                        }`}
+                      />
+                    )}
+                  </div>
+                  <div className="mt-2 w-full space-y-0.5 text-center">
+                    <p className="font-serif text-xs sm:text-sm truncate" style={{ color: 'var(--wf-text)' }}>
+                      {item.title}
+                    </p>
+                    <p className="text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--wf-text-subtle)' }}>
+                      {item.subtitle}
+                    </p>
+                  </div>
+                </button>
+              ))}
             </div>
           ) : (
             <div className="py-24 text-center">

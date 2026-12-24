@@ -436,6 +436,7 @@ export function App() {
               onNavigate={handleNavigate}
               onOpenProject={handleOpenProject}
               onSelectEntry={handleOpenEntry}
+              isLoaderDone={!isLoading}
               footer={<Footer />}
             />
           )}

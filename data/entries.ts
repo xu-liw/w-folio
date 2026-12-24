@@ -260,14 +260,13 @@ export const INITIAL_ENTRIES: GuideEntry[] = [
 
 export const INITIAL_SETTINGS: AppSettings = {
   coverImageUrl: '',
-  aboutCoverImageUrl: '/images/lg/coming_soon.png',
+  aboutCoverImageUrl: '/images/about/cover.jpg',
   aboutContent: [
     {
       id: '1',
       type: 'text',
       content:
-        '這裡是 w. folio，用來放我平常做的作品，和一些想留下來的生活紀錄。\n\n最初只是想把吃過覺得不錯的店整理起來，像自己的小本子一樣，所以保留了「guide」這個名字。後來慢慢多了旅行、照片跟隨手寫下來的東西，再加上剪片、設計和偶爾自己搭的網站，乾脆全都收進同一個地方。\n\n沒有什麼宏大的主題，單純想把喜歡的、做過的、還有走過的地方好好安放。慢慢更新，有空再來逛。',
-    },
+        '你好，這裡是 w. folio，我是 LIWEI 本人。這裡放了我平常的作品，還有一些生活紀錄以及美食推薦。\n\n剛開始，只是想把自己吃過、覺得不錯的店整理起來。後來去的地方多了，照片、旅行路線跟隨手記下來的念頭也慢慢堆起來，於是匯集成現在的 w. folio。「works」放了專題與設計作品，「guide」則留著原本探店、旅行和日常雜記。\n\n這裡沒有什麼宏大的企劃或一定要達成的目標，比較像是一個可以照自己步調慢慢整理、慢慢補齊的地方。有空歡迎來逛逛，如果看到感興趣的作品、剛好也喜歡哪間店，或想找我聊聊合作，下面的信箱跟社群都找得到我。',    },
   ],
   socialLinks: [
     { id: 2, label: 'Google Maps', url: 'https://maps.app.goo.gl/HFUoXgzjCadJJaSo9' },
