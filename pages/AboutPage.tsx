@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 type TabKey = 'home' | 'works' | 'guide' | 'about';
 
@@ -35,6 +35,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
   onNavigate,
   footer,
 }) => {
+  const [coverLoaded, setCoverLoaded] = useState(false);
   const coverRaw =
     appSettings?.aboutCover || appSettings?.aboutCoverImageUrl || appSettings?.aboutHeroImage || '';
   const coverSrc = coverRaw ? getAssetUrl(coverRaw) : '';
@@ -55,7 +56,10 @@ export const AboutPage: React.FC<AboutPageProps> = ({
               draggable={false}
               onContextMenu={(e) => e.preventDefault()}
               onDragStart={(e) => e.preventDefault()}
-              className="w-full h-full object-cover select-none"
+              onLoad={() => setCoverLoaded(true)}
+              className={`w-full h-full object-cover select-none transition-opacity duration-500 ${
+                coverLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
             />
             <div className="absolute inset-0 bg-[#000053]/45" />
           </>
@@ -197,6 +201,28 @@ export const AboutPage: React.FC<AboutPageProps> = ({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+                />
+              </svg>
+            </a>
+
+            <a
+              href="mailto:willy2005109@gmail.com"
+              aria-label="Email"
+              className="hover:opacity-65 transition-opacity"
+              style={{ color: 'var(--wf-text)' }}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.7}
+                stroke="currentColor"
+                className="w-5 h-5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"
                 />
               </svg>
             </a>

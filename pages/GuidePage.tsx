@@ -100,7 +100,12 @@ export const GuidePage: React.FC<GuidePageProps> = ({
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [searchQuery, setSearchQuery] = useState('');
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [pageCopied, setPageCopied] = useState(false);
+  const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
+
+  const markLoadedUrl = (src: string) => {
+    if (!src) return;
+    setLoadedUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  };
 
   const countries = useMemo(() => {
     const set = new Set<string>();
@@ -140,27 +145,6 @@ export const GuidePage: React.FC<GuidePageProps> = ({
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
-  };
-
-  const handleSharePage = async () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('tab', 'guide');
-    const shareUrl = url.toString();
-
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'guide — w. folio', url: shareUrl });
-        return;
-      } catch {
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setPageCopied(true);
-      setTimeout(() => setPageCopied(false), 1800);
-    } catch {
-    }
   };
 
   const filteredEntries = useMemo(() => {
@@ -245,27 +229,12 @@ export const GuidePage: React.FC<GuidePageProps> = ({
           >
             guide
           </h1>
-          <div className="flex items-center gap-3 sm:gap-5 flex-nowrap shrink-0">
-            <span
-              className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap"
-              style={{ color: 'var(--wf-text-subtle)' }}
-            >
-              {filteredEntries.length} entries
-            </span>
-            <span
-              className="h-3 w-px"
-              style={{ backgroundColor: 'var(--wf-border-strong)' }}
-              aria-hidden="true"
-            />
-            <button
-              type="button"
-              onClick={handleSharePage}
-              className="text-xs tracking-[0.12em] uppercase hover:opacity-70 transition-opacity whitespace-nowrap"
-              style={{ color: 'var(--wf-text-muted)' }}
-            >
-              {pageCopied ? 'copied' : 'share'}
-            </button>
-          </div>
+          <span
+            className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap shrink-0"
+            style={{ color: 'var(--wf-text-subtle)' }}
+          >
+            {filteredEntries.length} entries
+          </span>
         </div>
 
         <div
@@ -298,10 +267,12 @@ export const GuidePage: React.FC<GuidePageProps> = ({
               className="relative flex-1 border-b transition-colors"
               style={{ borderColor: 'var(--wf-border-strong)' }}
             >
-              <MagnifyingGlassIcon
-                className="w-4 h-4 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
-                style={{ color: 'var(--wf-text-subtle)' } as any}
-              />
+              <span
+                className="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none flex items-center"
+                style={{ color: 'var(--wf-text-subtle)' }}
+              >
+                <MagnifyingGlassIcon className="w-4 h-4" />
+              </span>
               <input
                 type="text"
                 value={searchQuery}
@@ -423,7 +394,10 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                         draggable={false}
                         onContextMenu={(e) => e.preventDefault()}
                         onDragStart={(e) => e.preventDefault()}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] select-none"
+                        onLoad={() => markLoadedUrl(coverSrc)}
+                        className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.03] select-none ${
+                          loadedUrls[coverSrc] ? 'opacity-100' : 'opacity-0'
+                        }`}
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-[#000053] to-[#111168] flex items-center justify-center">

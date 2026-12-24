@@ -31,7 +31,6 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxVisible, setLightboxVisible] = useState(false);
-  const [copied, setCopied] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -42,7 +41,6 @@ export const EntryModal: React.FC<EntryModalProps> = ({
     setActiveIndex(0);
     setLightboxOpen(false);
     setLightboxVisible(false);
-    setCopied(false);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const raf = requestAnimationFrame(() => {
@@ -145,8 +143,6 @@ export const EntryModal: React.FC<EntryModalProps> = ({
 
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
     } catch {
     }
   };
@@ -218,10 +214,24 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             <button
               type="button"
               onClick={handleShare}
-              className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity focus:outline-none"
+              aria-label="Share entry"
+              className="inline-flex items-center hover:opacity-65 transition-opacity focus:outline-none"
               style={{ color: 'var(--wf-text)' }}
             >
-              {copied ? 'copied' : 'share'}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.6}
+                stroke="currentColor"
+                className="w-4 h-4"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z"
+                />
+              </svg>
             </button>
           </div>
         </div>

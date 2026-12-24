@@ -12,6 +12,14 @@ interface WorksPageProps {
   footer?: React.ReactNode;
 }
 
+interface IndexItem {
+  id: string;
+  project: WorkProject;
+  src: string;
+  title: string;
+  subtitle: string;
+}
+
 const CATEGORIES: Array<{ key: 'all' | WorkCategory; label: string }> = [
   { key: 'all', label: 'all' },
   { key: 'graphic', label: 'graphic' },
@@ -19,6 +27,41 @@ const CATEGORIES: Array<{ key: 'all' | WorkCategory; label: string }> = [
   { key: 'video', label: 'video' },
   { key: 'illustration', label: 'illustration' },
 ];
+
+const VIEW_STORAGE_KEY = 'wfolio_works_view';
+const CAT_STORAGE_KEY = 'wfolio_works_cat';
+const VISITED_STORAGE_KEY = 'wfolio_visited_works';
+
+const getInitialViewMode = (): 'space' | 'index' => {
+  try {
+    const saved = window.sessionStorage.getItem(VIEW_STORAGE_KEY);
+    if (saved === 'space' || saved === 'index') return saved;
+  } catch {
+  }
+  return 'space';
+};
+
+const getInitialCategory = (): 'all' | WorkCategory => {
+  try {
+    const saved = window.sessionStorage.getItem(CAT_STORAGE_KEY);
+    if (CATEGORIES.some((c) => c.key === saved)) {
+      return saved as 'all' | WorkCategory;
+    }
+  } catch {
+  }
+  return 'all';
+};
+
+const getInitialVisited = (): string[] => {
+  try {
+    const raw = window.localStorage.getItem(VISITED_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+};
 
 const isPlaceholderImage = (src?: string): boolean => {
   if (!src) return true;
@@ -39,6 +82,12 @@ const getArtifactImage = (artifact: any): string =>
 
 const getProjectRole = (project: WorkProject): string =>
   (project as any).myRole || (project as any).role || '';
+
+const getPrimaryTitle = (project: WorkProject): string =>
+  project.zhTitle || project.name;
+
+const getSecondaryTitle = (project: WorkProject): string =>
+  project.zhTitle ? project.name : '';
 
 const getYouTubeEmbedUrl = (url?: string): string | null => {
   if (!url) return null;
@@ -75,18 +124,20 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   onCloseProject,
   footer,
 }) => {
-  const [viewMode, setViewMode] = useState<'space' | 'index'>('space');
-  const [activeCategory, setActiveCategory] = useState<'all' | WorkCategory>('all');
+  const [viewMode, setViewMode] = useState<'space' | 'index'>(getInitialViewMode);
+  const [activeCategory, setActiveCategory] = useState<'all' | WorkCategory>(getInitialCategory);
+  const [visitedIds, setVisitedIds] = useState<string[]>(getInitialVisited);
   const [searchQuery, setSearchQuery] = useState('');
   const [localSelectedId, setLocalSelectedId] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [nextTransitioning, setNextTransitioning] = useState(false);
   const [previewMode, setPreviewMode] = useState<'image' | 'live' | 'video'>('image');
   const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string } | null>(null);
   const [lightboxVisible, setLightboxVisible] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [pageCopied, setPageCopied] = useState(false);
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
+  const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
   const modalScrollRef = useRef<HTMLDivElement>(null);
+  const nextTimerRef = useRef<number | null>(null);
 
   const isControlled = selectedProjectId !== undefined;
   const activeProjectId = isControlled ? selectedProjectId : localSelectedId;
@@ -96,9 +147,86 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     return WORK_PROJECTS.find((p) => p.id === activeProjectId) || null;
   }, [activeProjectId]);
 
+  useEffect(() => {
+    return () => {
+      if (nextTimerRef.current !== null) {
+        window.clearTimeout(nextTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(VIEW_STORAGE_KEY, viewMode);
+    } catch {
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(CAT_STORAGE_KEY, activeCategory);
+    } catch {
+    }
+  }, [activeCategory]);
+
+  useEffect(() => {
+    if (!selectedProject) return;
+    setVisitedIds((prev) => {
+      if (prev.includes(selectedProject.id)) return prev;
+      const next = [...prev, selectedProject.id];
+      try {
+        window.localStorage.setItem(VISITED_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+      }
+      return next;
+    });
+  }, [selectedProject]);
+
+  const nextProject = useMemo(() => {
+    if (!selectedProject) return null;
+    const effectiveVisited = new Set(visitedIds);
+    effectiveVisited.add(selectedProject.id);
+
+    const unvisited = WORK_PROJECTS.filter((p) => !effectiveVisited.has(p.id));
+    if (unvisited.length === 0) return null;
+
+    const seenCategories = new Set<WorkCategory>();
+    WORK_PROJECTS.forEach((p) => {
+      if (effectiveVisited.has(p.id)) {
+        p.categories.forEach((c) => seenCategories.add(c));
+      }
+    });
+
+    const currentCategories = new Set<WorkCategory>(selectedProject.categories);
+
+    const byNumber = [...unvisited].sort((a, b) => {
+      const na = Number(a.number);
+      const nb = Number(b.number);
+      if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+      return 0;
+    });
+
+    const withUnseenCategory = byNumber.find((p) =>
+      p.categories.some((c) => !seenCategories.has(c))
+    );
+    if (withUnseenCategory) return withUnseenCategory;
+
+    const withDifferentCategory = byNumber.find((p) =>
+      p.categories.some((c) => !currentCategories.has(c))
+    );
+    if (withDifferentCategory) return withDifferentCategory;
+
+    return byNumber[0];
+  }, [selectedProject, visitedIds]);
+
   const markBrokenUrl = (src: string) => {
     if (!src) return;
     setBrokenUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  };
+
+  const markLoadedUrl = (src: string) => {
+    if (!src) return;
+    setLoadedUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
   };
 
   const isMissingImage = (src: string): boolean =>
@@ -107,12 +235,14 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   useEffect(() => {
     if (!selectedProject) {
       setModalVisible(false);
+      setNextTransitioning(false);
       setLightboxImage(null);
       return;
     }
     setPreviewMode('image');
     const raf = requestAnimationFrame(() => {
       setModalVisible(true);
+      setNextTransitioning(false);
       modalScrollRef.current?.scrollTo({ top: 0 });
     });
     return () => cancelAnimationFrame(raf);
@@ -153,7 +283,25 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     }
   };
 
+  const handleGoNextProject = (project: WorkProject) => {
+    if (nextTransitioning) return;
+    setNextTransitioning(true);
+    if (nextTimerRef.current !== null) {
+      window.clearTimeout(nextTimerRef.current);
+    }
+    nextTimerRef.current = window.setTimeout(() => {
+      handleOpenProject(project);
+      modalScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+      nextTimerRef.current = null;
+    }, 180);
+  };
+
   const handleCloseProject = () => {
+    if (nextTimerRef.current !== null) {
+      window.clearTimeout(nextTimerRef.current);
+      nextTimerRef.current = null;
+    }
+    setNextTransitioning(false);
     setModalVisible(false);
     setLightboxImage(null);
     if (onCloseProject) {
@@ -168,17 +316,16 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     setTimeout(() => setLightboxImage(null), 180);
   };
 
-  const handleShare = async (project?: WorkProject) => {
+  const handleShareProject = async (project: WorkProject) => {
     const url = new URL(window.location.href);
     url.searchParams.set('tab', 'works');
-    if (project) url.searchParams.set('project', project.id);
-    else url.searchParams.delete('project');
+    url.searchParams.set('project', project.id);
     const shareUrl = url.toString();
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: project ? `${project.name} — w. folio` : 'works — w. folio',
+          title: `${getPrimaryTitle(project)} — w. folio`,
           url: shareUrl,
         });
         return;
@@ -188,13 +335,6 @@ export const WorksPage: React.FC<WorksPageProps> = ({
 
     try {
       await navigator.clipboard.writeText(shareUrl);
-      if (project) {
-        setCopiedId(project.id);
-        setTimeout(() => setCopiedId(null), 1800);
-      } else {
-        setPageCopied(true);
-        setTimeout(() => setPageCopied(false), 1800);
-      }
     } catch {
     }
   };
@@ -222,6 +362,32 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     });
   }, [activeCategory, searchQuery]);
 
+  const indexItems = useMemo(() => {
+    const items: IndexItem[] = [];
+    filteredProjects.forEach((project) => {
+      items.push({
+        id: project.id,
+        project,
+        src: getAssetUrl(getProjectCover(project)),
+        title: getPrimaryTitle(project),
+        subtitle: getSecondaryTitle(project) || project.date,
+      });
+
+      (project.artifacts || []).forEach((artifact, idx) => {
+        if (artifact.featured !== true) return;
+        if (activeCategory !== 'all' && artifact.category && artifact.category !== activeCategory) return;
+        items.push({
+          id: `${project.id}-art-${artifact.id || idx}`,
+          project,
+          src: getAssetUrl(getArtifactImage(artifact)),
+          title: artifact.title || getPrimaryTitle(project),
+          subtitle: getPrimaryTitle(project),
+        });
+      });
+    });
+    return items;
+  }, [filteredProjects, activeCategory, getAssetUrl]);
+
   const sphereItems = useMemo(() => {
     const items: Array<{ id: string; src: string; title: string; subtitle: string; onClick: () => void }> = [];
     filteredProjects.forEach((project) => {
@@ -230,20 +396,21 @@ export const WorksPage: React.FC<WorksPageProps> = ({
         items.push({
           id: `${project.id}-cover`,
           src: coverSrc,
-          title: project.name,
-          subtitle: project.zhTitle || '',
+          title: getPrimaryTitle(project),
+          subtitle: getSecondaryTitle(project),
           onClick: () => handleOpenProject(project),
         });
       }
       (project.artifacts || []).forEach((artifact, idx) => {
+        if (artifact.featured !== true) return;
         if (activeCategory !== 'all' && artifact.category && artifact.category !== activeCategory) return;
         const artSrc = getAssetUrl(getArtifactImage(artifact));
         if (isMissingImage(artSrc)) return;
         items.push({
           id: `${project.id}-art-${artifact.id || idx}`,
           src: artSrc,
-          title: project.name,
-          subtitle: artifact.title || project.zhTitle || '',
+          title: artifact.title || getPrimaryTitle(project),
+          subtitle: getPrimaryTitle(project),
           onClick: () => handleOpenProject(project),
         });
       });
@@ -278,9 +445,18 @@ export const WorksPage: React.FC<WorksPageProps> = ({
         role="dialog"
         aria-modal="true"
       >
+        <style>{`
+          @keyframes wfWorkSlideIn {
+            0% { opacity: 0; transform: translate3d(18px, 0, 0); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0); }
+          }
+          .wf-work-slide-in {
+            animation: wfWorkSlideIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+        `}</style>
         <div ref={modalScrollRef} className="flex-1 overflow-y-auto overscroll-contain">
           <div
-            className="sticky top-0 z-20 backdrop-blur-md border-b"
+            className="sticky top-0 z-20 backdrop-blur-md border-b pt-[env(safe-area-inset-top,0px)]"
             style={{ backgroundColor: 'var(--wf-header-bg)', borderColor: 'var(--wf-border)' }}
           >
             <div className="max-w-4xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
@@ -294,30 +470,56 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleShare(selectedProject)}
-                className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity"
+                onClick={handleCloseProject}
+                aria-label="Close project"
+                className="text-xl leading-none px-1 hover:opacity-65 transition-opacity"
                 style={{ color: 'var(--wf-text)' }}
               >
-                {copiedId === selectedProject.id ? 'copied' : 'share'}
+                ×
               </button>
             </div>
           </div>
 
           <article
-            className={`max-w-4xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-20 transition-transform duration-300 ${
-              modalVisible ? 'translate-y-0' : 'translate-y-3'
+            key={selectedProject.id}
+            className={`wf-work-slide-in max-w-4xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] transition-all duration-[180ms] ease-out ${
+              nextTransitioning ? 'opacity-0 -translate-x-4' : 'opacity-100 translate-x-0'
             }`}
           >
             <header className="space-y-2 pb-6 border-b" style={{ borderColor: 'var(--wf-border)' }}>
-              <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: 'var(--wf-text-subtle)' }}>
-                {selectedProject.number} · {selectedProject.categories.join(' / ')}
-              </p>
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: 'var(--wf-text-subtle)' }}>
+                  {selectedProject.number} · {selectedProject.categories.join(' / ')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleShareProject(selectedProject)}
+                  aria-label="Share project"
+                  className="inline-flex items-center shrink-0 hover:opacity-65 transition-opacity focus:outline-none"
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={1.6}
+                    stroke="currentColor"
+                    className="w-4 h-4"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z"
+                    />
+                  </svg>
+                </button>
+              </div>
               <h1 className="font-serif text-3xl sm:text-5xl tracking-tight pt-1" style={{ color: 'var(--wf-text)' }}>
-                {selectedProject.name}
+                {getPrimaryTitle(selectedProject)}
               </h1>
-              {selectedProject.zhTitle && (
+              {getSecondaryTitle(selectedProject) && (
                 <p className="text-sm sm:text-base pt-1" style={{ color: 'var(--wf-text-muted)' }}>
-                  {selectedProject.zhTitle}
+                  {getSecondaryTitle(selectedProject)}
                 </p>
               )}
             </header>
@@ -444,7 +646,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                   >
                     <iframe
                       src={selectedEmbedUrl}
-                      title={selectedProject.name}
+                      title={getPrimaryTitle(selectedProject)}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                       className="w-full h-full border-0"
@@ -464,25 +666,28 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                 >
                   <iframe
                     src={selectedProject.liveUrl}
-                    title={selectedProject.name}
+                    title={getPrimaryTitle(selectedProject)}
                     className="w-full h-full border-0"
                   />
                 </div>
               ) : hasRealCover ? (
                 <button
                   type="button"
-                  onClick={() => setLightboxImage({ src: selectedCoverSrc, title: selectedProject.name })}
+                  onClick={() => setLightboxImage({ src: selectedCoverSrc, title: getPrimaryTitle(selectedProject) })}
                   className="w-full block overflow-hidden focus:outline-none cursor-zoom-in"
                   style={{ backgroundColor: 'var(--wf-surface)' }}
                 >
                   <img
                     src={selectedCoverSrc}
-                    alt={selectedProject.name}
+                    alt={getPrimaryTitle(selectedProject)}
                     draggable={false}
                     onContextMenu={(e) => e.preventDefault()}
                     onDragStart={(e) => e.preventDefault()}
+                    onLoad={() => markLoadedUrl(selectedCoverSrc)}
                     onError={() => markBrokenUrl(selectedCoverSrc)}
-                    className="w-full max-h-[68dvh] object-contain mx-auto block"
+                    className={`w-full max-h-[68dvh] object-contain mx-auto block transition-opacity duration-500 ${
+                      loadedUrls[selectedCoverSrc] ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
                 </button>
               ) : (
@@ -518,7 +723,11 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                           type="button"
                           disabled={missing}
                           onClick={() =>
-                            !missing && setLightboxImage({ src: artSrc, title: artifact.title || selectedProject.name })
+                            !missing &&
+                            setLightboxImage({
+                              src: artSrc,
+                              title: artifact.title || getPrimaryTitle(selectedProject),
+                            })
                           }
                           className={`w-full h-44 sm:h-64 flex items-center justify-center overflow-hidden focus:outline-none ${
                             missing ? 'cursor-default bg-[#000046]' : 'cursor-zoom-in'
@@ -535,8 +744,11 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                               draggable={false}
                               onContextMenu={(e) => e.preventDefault()}
                               onDragStart={(e) => e.preventDefault()}
+                              onLoad={() => markLoadedUrl(artSrc)}
                               onError={() => markBrokenUrl(artSrc)}
-                              className="max-w-full max-h-full w-auto h-auto object-contain block"
+                              className={`max-w-full max-h-full w-auto h-auto object-contain block transition-opacity duration-500 ${
+                                loadedUrls[artSrc] ? 'opacity-100' : 'opacity-0'
+                              }`}
                             />
                           )}
                         </button>
@@ -573,6 +785,32 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                 </div>
               </section>
             )}
+
+            {nextProject && (
+              <div
+                className="mt-14 pt-8 border-t flex justify-end"
+                style={{ borderColor: 'var(--wf-border)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleGoNextProject(nextProject)}
+                  className="group text-right focus:outline-none hover:opacity-70 transition-opacity"
+                >
+                  <span
+                    className="block text-[10px] tracking-[0.2em] uppercase mb-1"
+                    style={{ color: 'var(--wf-text-subtle)' }}
+                  >
+                    NEXT →
+                  </span>
+                  <span
+                    className="font-serif text-lg sm:text-xl"
+                    style={{ color: 'var(--wf-text)' }}
+                  >
+                    {getPrimaryTitle(nextProject)}
+                  </span>
+                </button>
+              </div>
+            )}
           </article>
 
           {footer}
@@ -597,7 +835,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
           type="button"
           onClick={closeLightbox}
           aria-label="Close image preview"
-          className="fixed top-4 right-5 text-white/80 hover:text-white text-2xl leading-none px-2 py-1"
+          className="fixed top-[calc(1rem+env(safe-area-inset-top,0px))] right-5 text-white/80 hover:text-white text-2xl leading-none px-2 py-1"
         >
           ×
         </button>
@@ -655,15 +893,6 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               }}
             >
               index
-            </button>
-            <span style={{ color: 'var(--wf-border)' }}>|</span>
-            <button
-              type="button"
-              onClick={() => handleShare()}
-              className="whitespace-nowrap hover:opacity-70"
-              style={{ color: 'var(--wf-text-muted)' }}
-            >
-              {pageCopied ? 'copied' : 'share'}
             </button>
           </div>
         </div>
@@ -725,16 +954,15 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                 </p>
               </div>
             )
-          ) : filteredProjects.length > 0 ? (
+          ) : indexItems.length > 0 ? (
             <div className="grid grid-cols-3 gap-x-3 sm:gap-x-6 gap-y-6 sm:gap-y-10 pt-2">
-              {filteredProjects.map((project) => {
-                const coverSrc = getAssetUrl(getProjectCover(project));
-                const missing = isMissingImage(coverSrc);
+              {indexItems.map((item) => {
+                const missing = isMissingImage(item.src);
                 return (
                   <button
-                    key={project.id}
+                    key={item.id}
                     type="button"
-                    onClick={() => handleOpenProject(project)}
+                    onClick={() => handleOpenProject(item.project)}
                     className="group flex flex-col items-center text-center focus:outline-none"
                   >
                     <div
@@ -749,22 +977,25 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                         </span>
                       ) : (
                         <img
-                          src={coverSrc}
-                          alt={project.name}
+                          src={item.src}
+                          alt={item.title}
                           draggable={false}
                           onContextMenu={(e) => e.preventDefault()}
                           onDragStart={(e) => e.preventDefault()}
-                          onError={() => markBrokenUrl(coverSrc)}
-                          className="max-w-full max-h-full w-auto h-auto object-contain block group-hover:scale-[1.03] transition-transform duration-500"
+                          onLoad={() => markLoadedUrl(item.src)}
+                          onError={() => markBrokenUrl(item.src)}
+                          className={`max-w-full max-h-full w-auto h-auto object-contain block group-hover:scale-[1.03] transition-all duration-500 ${
+                            loadedUrls[item.src] ? 'opacity-100' : 'opacity-0'
+                          }`}
                         />
                       )}
                     </div>
                     <div className="mt-2 w-full space-y-0.5 text-center">
                       <p className="font-serif text-xs sm:text-sm truncate" style={{ color: 'var(--wf-text)' }}>
-                        {project.name}
+                        {item.title}
                       </p>
                       <p className="text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--wf-text-subtle)' }}>
-                        {project.zhTitle || project.date}
+                        {item.subtitle}
                       </p>
                     </div>
                   </button>

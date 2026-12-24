@@ -72,6 +72,7 @@ interface MarqueeRowProps<T> {
   items: T[];
   direction: 'left' | 'right';
   speedPxPerSec: number;
+  preserveAspect?: boolean;
   renderKey: (item: T, index: number) => string;
   renderImageSrc: (item: T) => string;
   renderLabel: (item: T) => string;
@@ -83,6 +84,7 @@ function DraggableMarqueeRow<T>({
   items,
   direction,
   speedPxPerSec,
+  preserveAspect = false,
   renderKey,
   renderImageSrc,
   renderLabel,
@@ -211,7 +213,7 @@ function DraggableMarqueeRow<T>({
     >
       <div
         ref={trackRef}
-        className="flex w-max gap-3 sm:gap-4 px-2 will-change-transform"
+        className="flex w-max items-center gap-3 sm:gap-4 px-2 will-change-transform"
       >
         {items.map((item, idx) => (
           <button
@@ -232,8 +234,12 @@ function DraggableMarqueeRow<T>({
               if (dragRef.current.moved) return;
               triggerSelect(item);
             }}
-            className="w-36 sm:w-48 h-24 sm:h-32 shrink-0 overflow-hidden cursor-pointer focus:outline-none select-none"
-            style={{ backgroundColor: 'var(--wf-surface)' }}
+            className={
+              preserveAspect
+                ? 'h-28 sm:h-40 w-auto shrink-0 overflow-hidden cursor-pointer focus:outline-none select-none flex items-center justify-center'
+                : 'w-36 sm:w-48 h-24 sm:h-32 shrink-0 overflow-hidden cursor-pointer focus:outline-none select-none'
+            }
+            style={preserveAspect ? undefined : { backgroundColor: 'var(--wf-surface)' }}
           >
             <img
               src={renderImageSrc(item)}
@@ -242,7 +248,11 @@ function DraggableMarqueeRow<T>({
               onContextMenu={(e) => e.preventDefault()}
               onDragStart={(e) => e.preventDefault()}
               onError={() => onImageError?.(item)}
-              className="w-full h-full object-cover hover:scale-[1.04] transition-transform duration-500 select-none pointer-events-none"
+              className={
+                preserveAspect
+                  ? 'h-full w-auto max-w-none object-contain hover:scale-[1.04] transition-transform duration-500 select-none pointer-events-none block'
+                  : 'w-full h-full object-cover hover:scale-[1.04] transition-transform duration-500 select-none pointer-events-none'
+              }
             />
           </button>
         ))}
@@ -269,6 +279,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       const cover = getAssetUrl(getProjectCover(project));
       if (!isPlaceholderImage(cover)) urls.add(cover);
       (project.artifacts || []).forEach((artifact) => {
+        if (artifact.featured !== true) return;
         const artSrc = getAssetUrl(getArtifactImage(artifact));
         if (!isPlaceholderImage(artSrc)) urls.add(artSrc);
       });
@@ -316,18 +327,19 @@ export const HomePage: React.FC<HomePageProps> = ({
           id: `work-${project.id}`,
           projectId: project.id,
           src: coverSrc,
-          label: project.name,
+          label: project.zhTitle || project.name,
         });
       }
 
       (project.artifacts || []).forEach((artifact, idx) => {
+        if (artifact.featured !== true) return;
         const artSrc = getAssetUrl(getArtifactImage(artifact));
         if (!isPlaceholderImage(artSrc) && loadedUrls[artSrc] && !brokenUrls[artSrc]) {
           items.push({
             id: `work-${project.id}-art-${artifact.id || idx}`,
             projectId: project.id,
             src: artSrc,
-            label: artifact.title ? `${project.name} - ${artifact.title}` : project.name,
+            label: artifact.title ? `${project.zhTitle || project.name} - ${artifact.title}` : (project.zhTitle || project.name),
           });
         }
       });
@@ -359,20 +371,21 @@ export const HomePage: React.FC<HomePageProps> = ({
         pool.push({
           id: `work-${project.id}`,
           src: coverSrc,
-          title: project.name,
-          subtitle: project.zhTitle || 'works',
+          title: project.zhTitle || project.name,
+          subtitle: project.zhTitle ? project.name : 'works',
           onClick: () => onOpenProject(project.id),
         });
       }
 
       (project.artifacts || []).forEach((artifact, idx) => {
+        if (artifact.featured !== true) return;
         const artSrc = getAssetUrl(getArtifactImage(artifact));
         if (!isPlaceholderImage(artSrc) && loadedUrls[artSrc] && !brokenUrls[artSrc]) {
           pool.push({
             id: `work-${project.id}-art-${artifact.id || idx}`,
             src: artSrc,
-            title: project.name,
-            subtitle: artifact.title || project.zhTitle || '',
+            title: artifact.title || project.zhTitle || project.name,
+            subtitle: project.zhTitle || project.name,
             onClick: () => onOpenProject(project.id),
           });
         }
@@ -448,14 +461,26 @@ export const HomePage: React.FC<HomePageProps> = ({
       className="overflow-x-clip transition-colors duration-300"
       style={{ backgroundColor: 'var(--wf-bg)' }}
     >
-      <section className="min-h-[calc(100dvh-3.5rem)] w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 md:pt-12 pb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6 md:gap-12">
+      <section className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 md:pt-12 pb-8 flex flex-col justify-start md:min-h-[calc(100dvh-3.5rem)] md:flex-row md:items-center md:justify-between gap-6 md:gap-12">
         <div className="w-full md:w-[380px] lg:w-[420px] shrink-0 mx-auto md:mx-0">
           <h1
-            className="hidden md:block font-serif text-5xl lg:text-6xl tracking-tight mb-7"
+            className="hidden md:block font-serif text-5xl lg:text-6xl tracking-tight mb-2"
             style={{ color: 'var(--wf-text)' }}
           >
             w. folio
           </h1>
+          <p
+            className="md:hidden text-center text-[11px] tracking-[0.18em] mb-4"
+            style={{ color: 'var(--wf-text-subtle)' }}
+          >
+            design &amp; notes by LIWEI
+          </p>
+          <p
+            className="hidden md:block text-xs tracking-[0.18em] mb-7"
+            style={{ color: 'var(--wf-text-subtle)' }}
+          >
+            design &amp; notes by LIWEI
+          </p>
 
           <nav
             aria-label="Primary sections"
@@ -547,14 +572,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 className="font-serif text-sm truncate"
                                 style={{ color: 'var(--wf-text)' }}
                               >
-                                {project.name}
+                                {project.zhTitle || project.name}
                               </p>
                               {project.zhTitle && (
                                 <p
                                   className="text-xs truncate mt-0.5"
                                   style={{ color: 'var(--wf-text-muted)' }}
                                 >
-                                  {project.zhTitle}
+                                  {project.name}
                                 </p>
                               )}
                             </div>
@@ -650,6 +675,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 items={worksMarquee}
                 direction="left"
                 speedPxPerSec={34}
+                preserveAspect
                 renderKey={(item, idx) => `${item.id}-${idx}`}
                 renderImageSrc={(item) => item.src}
                 renderLabel={(item) => item.label}

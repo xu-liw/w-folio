@@ -6,6 +6,7 @@ export interface WorkArtifact {
   category?: WorkCategory;
   imageUrl: string;
   caption?: string;
+  featured?: boolean;
 }
 
 export interface WorkCredit {
@@ -61,6 +62,7 @@ export const WORK_PROJECTS: WorkProject[] = [
         title: '宣傳海報',
         category: 'graphic',
         imageUrl: '/images/works/shengxing-167/poster.webp',
+        featured: true,
       },
     ],
     credits: [
@@ -87,6 +89,7 @@ export const WORK_PROJECTS: WorkProject[] = [
         id: 'guideline',
         title: '核心架構與方法論圖',
         imageUrl: '/images/works/printdefect-inspector/guideline.jpg',
+        featured: false,
       },
     ],
     credits: [],
@@ -109,12 +112,14 @@ export const WORK_PROJECTS: WorkProject[] = [
         title: '風味湯底包裝模擬圖',
         category: 'graphic',
         imageUrl: '/images/works/nanjiang-xunwei/bags.jpg',
+        featured: true,
       },
       {
         id: 'dieline',
         title: '外盒模擬圖',
         category: 'graphic',
         imageUrl: '/images/works/nanjiang-xunwei/box.jpg',
+        featured: true,
       },
     ],
     credits: [
@@ -141,7 +146,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     artifacts: [],
     credits: [],
   },
-    {
+  {
     id: 'the-party-lion',
     number: '05',
     name: 'The Party Lion',
@@ -160,12 +165,14 @@ export const WORK_PROJECTS: WorkProject[] = [
         title: '上集封面',
         category: 'graphic',
         imageUrl: '/images/works/the-party-lion/1.webp',
+        featured: false,
       },
       {
         id: '2',
         title: '下集封面',
         category: 'graphic',
         imageUrl: '/images/works/the-party-lion/2.webp',
+        featured: false,
       },
     ],
     credits: [
@@ -178,7 +185,7 @@ export const WORK_PROJECTS: WorkProject[] = [
       { name: '吳侑璇、李正菊、崔馨予、陳主卉、盧乙德、謝妮霓', role: '節目來賓' },
     ],
   },
-    {
+  {
     id: 'midwife',
     number: '06',
     name: 'Midwife+',
@@ -186,7 +193,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     date: '2026.7',
     isGroup: true,
     myRole: '網站架設、內容規劃',
-    categories: ['graphic','digital'],
+    categories: ['graphic', 'digital'],
     coverUrl: '/images/works/midwife/cover.jpg',
     summary:
       '「孕助醫＋」是我在臺北市立聯合醫院婦幼院區進行公衛實習期間，與夥伴針對醫師與助產師共同照護（醫助共照）理念所製作的多媒體微學習網站。起因是我們在門診第一線觀察到，許多初次懷孕的準媽媽面對生產充滿焦慮，常覺得自己還沒準備好。這份現場觀察直接決定了網站的資訊架構與文案方向：我們捨棄單向宣導的醫療術語，改以傾聽與陪伴的視角拆解知識，讓準父母能依自身步調消化生產選擇。\n\n網站的內容規劃與臨床素材蒐集由組員共同分擔，而我主要負責網站架設，使用 Google AI Studio 協助建置微學習頁面，並部署至 GitHub Pages 上線。\n\n設計過程裡，我把原本偏向衛教海報的資訊轉化為容易閱讀的網頁單元，讓衛教專業與介面編排能彼此配合。這段實習經歷後來也成為我獲得 2026 年臺師大實習故事競賽圖文組第一名作品《媽媽，成為母親的路上》的基礎。',
@@ -196,8 +203,8 @@ export const WORK_PROJECTS: WorkProject[] = [
       {
         id: '1',
         title: '《媽媽，成為母親的路上》',
-        category: '',
         imageUrl: '/images/works/midwife/1.jpg',
+        featured: false,
       },
     ],
     credits: [

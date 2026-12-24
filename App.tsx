@@ -175,6 +175,7 @@ export function App() {
   });
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(!initialRoute.skipIntro);
+  const [loaderFading, setLoaderFading] = useState(false);
   const mainScrollRef = useRef<HTMLDivElement>(null);
   const pushedModalRef = useRef(false);
 
@@ -220,10 +221,13 @@ export function App() {
   }, [guideEntries]);
 
   useEffect(() => {
-    if (isLoading) {
-      const timer = window.setTimeout(() => setIsLoading(false), 4000);
-      return () => window.clearTimeout(timer);
-    }
+    if (!isLoading) return;
+    const fadeTimer = window.setTimeout(() => setLoaderFading(true), 2200);
+    const doneTimer = window.setTimeout(() => setIsLoading(false), 2800);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(doneTimer);
+    };
   }, [isLoading]);
 
   useEffect(() => {
@@ -388,14 +392,22 @@ export function App() {
 
       {isLoading && (
         <div
-          className="fixed inset-0 z-[120] bg-[#000046] flex flex-col items-center justify-center"
+          className={`fixed inset-0 z-[120] bg-[#000046] flex flex-col items-center justify-center transition-opacity duration-[600ms] ease-out ${
+            loaderFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
           style={{
             backgroundImage:
               'radial-gradient(circle at 50% 42%, rgba(255,255,255,0.08) 0%, rgba(0,0,70,0) 62%)',
           }}
         >
-          <div className="wf-loader-spin text-white">
-            <BegoniaIcon className="w-10 h-10" />
+          <div
+            className={`transition-transform duration-[600ms] ease-out ${
+              loaderFading ? 'scale-110' : 'scale-100'
+            }`}
+          >
+            <div className="wf-loader-spin text-white">
+              <BegoniaIcon className="w-10 h-10" />
+            </div>
           </div>
         </div>
       )}
