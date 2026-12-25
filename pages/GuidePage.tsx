@@ -269,6 +269,20 @@ export const GuidePage: React.FC<GuidePageProps> = ({
         }
         if (!q) return true;
 
+        const reviewText = Array.isArray(entry.guideReview)
+          ? entry.guideReview
+              .map((b: any) =>
+                typeof b === 'string'
+                  ? b
+                  : b?.type === 'text'
+                    ? b.content || b.text || ''
+                    : ''
+              )
+              .join(' ')
+          : typeof entry.guideReview === 'string'
+            ? entry.guideReview
+            : '';
+
         const haystack = [
           entry.name,
           entry.title,
@@ -284,6 +298,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
           entry.review,
           entry.summary,
           entry.description,
+          reviewText,
           Array.isArray(entry.tags) ? entry.tags.join(' ') : '',
         ]
           .filter(Boolean)
