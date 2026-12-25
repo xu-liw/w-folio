@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { WORK_PROJECTS, WorkProject } from '../data/works';
 import WorksSphere from '../components/WorksSphere';
 import { MagnifyingGlassIcon } from '../components/Icons';
@@ -68,6 +69,12 @@ const getArtifactImage = (artifact: any): string =>
 
 const getProjectRole = (project: WorkProject): string =>
   (project as any).myRole || (project as any).role || '';
+
+const getPrimaryTitle = (project: WorkProject): string =>
+  project.zhTitle || project.name;
+
+const getSecondaryTitle = (project: WorkProject): string =>
+  project.zhTitle ? project.name : '';
 
 interface MarqueeRowProps<T> {
   items: T[];
@@ -214,7 +221,7 @@ function DraggableMarqueeRow<T>({
     >
       <div
         ref={trackRef}
-        className="flex w-max items-center gap-3 sm:gap-4 px-2 will-change-transform"
+        className="flex items-center w-max gap-3 sm:gap-4 px-2 will-change-transform"
       >
         {items.map((item, idx) => (
           <button
@@ -240,7 +247,7 @@ function DraggableMarqueeRow<T>({
                 ? 'h-28 sm:h-40 w-auto shrink-0 overflow-hidden cursor-pointer focus:outline-none select-none flex items-center justify-center'
                 : 'w-36 sm:w-48 h-24 sm:h-32 shrink-0 overflow-hidden cursor-pointer focus:outline-none select-none'
             }
-            style={preserveAspect ? undefined : { backgroundColor: 'var(--wf-surface)' }}
+            style={{ backgroundColor: 'var(--wf-surface)' }}
           >
             <img
               src={renderImageSrc(item)}
@@ -271,22 +278,38 @@ export const HomePage: React.FC<HomePageProps> = ({
   isLoaderDone = true,
   footer,
 }) => {
+  const rootRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [placeholderMode, setPlaceholderMode] = useState<'search' | 'tagline'>('search');
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [showTagline, setShowTagline] = useState(false);
   const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!isLoaderDone) return;
-    setPlaceholderMode('search');
-    const showTaglineTimer = window.setTimeout(() => setPlaceholderMode('tagline'), 1500);
-    const backToSearchTimer = window.setTimeout(() => setPlaceholderMode('search'), 6000);
+    setShowTagline(false);
+    const enterTimer = window.setTimeout(() => {
+      setShowTagline(true);
+    }, 2000);
+    const exitTimer = window.setTimeout(() => {
+      setShowTagline(false);
+    }, 5000);
     return () => {
-      window.clearTimeout(showTaglineTimer);
-      window.clearTimeout(backToSearchTimer);
+      window.clearTimeout(enterTimer);
+      window.clearTimeout(exitTimer);
     };
   }, [isLoaderDone]);
+
+  useEffect(() => {
+    const scroller = rootRef.current?.closest('.overflow-y-auto') || window;
+    const getScrollTop = () =>
+      scroller instanceof Window ? window.scrollY : scroller.scrollTop;
+    const onScroll = () => setShowMobileSearch(getScrollTop() > 48);
+    onScroll();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => scroller.removeEventListener('scroll', onScroll);
+  }, []);
 
   const candidateUrls = useMemo(() => {
     const urls = new Set<string>();
@@ -300,6 +323,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       });
     });
     guideEntries.forEach((entry) => {
+      if (entry.featured !== true) return;
       if (String(entry.status || '').toLowerCase() === 'coming_soon') return;
       const raw = entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
       const src = raw ? getAssetUrl(raw) : '';
@@ -342,7 +366,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           id: `work-${project.id}`,
           projectId: project.id,
           src: coverSrc,
-          label: project.zhTitle || project.name,
+          label: getPrimaryTitle(project),
         });
       }
 
@@ -354,7 +378,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             id: `work-${project.id}-art-${artifact.id || idx}`,
             projectId: project.id,
             src: artSrc,
-            label: artifact.title ? `${project.zhTitle || project.name} - ${artifact.title}` : (project.zhTitle || project.name),
+            label: artifact.title
+              ? `${getPrimaryTitle(project)} - ${artifact.title}`
+              : getPrimaryTitle(project),
           });
         }
       });
@@ -364,6 +390,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const realGuideEntries = useMemo(() => {
     return guideEntries.filter((entry) => {
+      if (entry.featured !== true) return false;
       if (String(entry.status || '').toLowerCase() === 'coming_soon') return false;
       const raw = entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
       const src = raw ? getAssetUrl(raw) : '';
@@ -386,8 +413,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         pool.push({
           id: `work-${project.id}`,
           src: coverSrc,
-          title: project.zhTitle || project.name,
-          subtitle: project.zhTitle ? project.name : 'works',
+          title: getPrimaryTitle(project),
+          subtitle: getSecondaryTitle(project) || 'works',
           onClick: () => onOpenProject(project.id),
         });
       }
@@ -399,8 +426,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           pool.push({
             id: `work-${project.id}-art-${artifact.id || idx}`,
             src: artSrc,
-            title: artifact.title || project.zhTitle || project.name,
-            subtitle: project.zhTitle || project.name,
+            title: getPrimaryTitle(project),
+            subtitle: artifact.title || getSecondaryTitle(project),
             onClick: () => onOpenProject(project.id),
           });
         }
@@ -441,6 +468,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         project.zhTitle,
         project.summary,
         getProjectRole(project),
+        project.medium || '',
         project.date,
         (project.categories || []).join(' '),
       ]
@@ -474,6 +502,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div
+      ref={rootRef}
       className="overflow-x-clip transition-colors duration-300"
       style={{ backgroundColor: 'var(--wf-bg)' }}
     >
@@ -508,7 +537,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </nav>
 
           <div
-            className="relative border-b transition-colors"
+            className="hidden md:block relative border-b transition-colors"
             style={{ borderColor: 'var(--wf-border)' }}
           >
             <span
@@ -521,21 +550,21 @@ export const HomePage: React.FC<HomePageProps> = ({
             {showAnimatedPlaceholder && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-7 right-8 top-1/2 -translate-y-1/2 h-5 overflow-hidden flex items-center"
+                className="pointer-events-none absolute inset-y-0 left-7 right-8 overflow-hidden flex items-center"
               >
                 <span
-                  className={`absolute left-0 right-0 truncate text-sm transition-all duration-500 ease-out ${
-                    placeholderMode === 'search'
-                      ? 'opacity-100 translate-y-0'
-                      : 'opacity-0 -translate-y-2'
+                  className={`absolute inset-x-0 truncate text-sm transition-all duration-500 ease-out ${
+                    showTagline
+                      ? 'opacity-0 -translate-y-2'
+                      : 'opacity-100 translate-y-0'
                   }`}
                   style={{ color: 'var(--wf-text-subtle)' }}
                 >
-                  search works...
+                  search works &amp; guide
                 </span>
                 <span
-                  className={`absolute left-0 right-0 truncate text-xs tracking-[0.12em] transition-all duration-500 ease-out ${
-                    placeholderMode === 'tagline'
+                  className={`absolute inset-x-0 truncate text-xs tracking-[0.14em] transition-all duration-500 ease-out ${
+                    showTagline
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-2'
                   }`}
@@ -552,8 +581,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
-              aria-label="Search works and guide"
-              placeholder=""
+              placeholder={searchFocused ? 'search works & guide' : ''}
               className="w-full bg-transparent pl-7 pr-8 py-2 text-sm focus:outline-none"
               style={{ color: 'var(--wf-text)' }}
             />
@@ -608,14 +636,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 className="font-serif text-sm truncate"
                                 style={{ color: 'var(--wf-text)' }}
                               >
-                                {project.zhTitle || project.name}
+                                {getPrimaryTitle(project)}
                               </p>
-                              {project.zhTitle && (
+                              {getSecondaryTitle(project) && (
                                 <p
                                   className="text-xs truncate mt-0.5"
                                   style={{ color: 'var(--wf-text-muted)' }}
                                 >
-                                  {project.name}
+                                  {getSecondaryTitle(project)}
                                 </p>
                               )}
                             </div>
@@ -760,6 +788,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           )}
         </div>
       )}
+
       <div className="flex items-center justify-center gap-7 pt-4 pb-2">
         <a
           href="https://www.youtube.com/@liwei180"
@@ -850,6 +879,52 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       {footer}
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className={`md:hidden fixed top-[calc(3.5rem+env(safe-area-inset-top,0px))] inset-x-0 z-30 px-5 py-2.5 backdrop-blur-md border-b transition-all duration-300 ${
+              showMobileSearch || searchQuery.trim().length > 0 || searchFocused
+                ? 'translate-y-0 opacity-100 pointer-events-auto'
+                : '-translate-y-full opacity-0 pointer-events-none'
+            }`}
+            style={{
+              backgroundColor: 'var(--wf-header-bg)',
+              borderColor: 'var(--wf-border)',
+            }}
+          >
+            <div className="relative border-b" style={{ borderColor: 'var(--wf-border)' }}>
+              <span
+                className="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none flex items-center"
+                style={{ color: 'var(--wf-text-subtle)' }}
+              >
+                <MagnifyingGlassIcon className="w-4 h-4" />
+              </span>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                placeholder="search works & guide"
+                className="w-full bg-transparent pl-7 pr-8 py-1.5 text-sm focus:outline-none"
+                style={{ color: 'var(--wf-text)' }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm"
+                  style={{ color: 'var(--wf-text-subtle)' }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

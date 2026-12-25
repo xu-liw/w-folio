@@ -11,16 +11,13 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/w-folio/apple-touch-icon.png">
 
     <meta property="og:title" content="w. folio">
-    <meta property="og:description" content="design, code &amp; field notes">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://xu-liw.github.io/w-folio/">
     <meta property="og:image" content="https://xu-liw.github.io/w-folio/og-cover.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://xu-liw.github.io/w-folio/og-cover.jpg">
 
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#000053">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#f8f8f6">
 
     <script>
       (function () {
@@ -29,6 +26,8 @@
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
           document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#000046' : '#f8f8f6');
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'light');
         }
@@ -73,7 +72,7 @@
 
       html,
       body {
-        background-color: #000053;
+        background-color: var(--wf-bg);
         font-family: var(--font-body) !important;
         color: var(--wf-text-body);
         -webkit-font-smoothing: antialiased;

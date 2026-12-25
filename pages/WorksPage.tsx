@@ -9,6 +9,7 @@ interface WorksPageProps {
   selectedProjectId?: string | null;
   onOpenProject?: (projectId: string) => void;
   onCloseProject?: () => void;
+  resetToken?: number;
   footer?: React.ReactNode;
 }
 
@@ -120,6 +121,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   selectedProjectId,
   onOpenProject,
   onCloseProject,
+  resetToken = 0,
   footer,
 }) => {
   const [viewMode, setViewMode] = useState<'space' | 'index'>(getInitialViewMode);
@@ -136,6 +138,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   const [visitedIds, setVisitedIds] = useState<string[]>(getVisitedWorkIds);
   const modalScrollRef = useRef<HTMLDivElement>(null);
   const nextTimerRef = useRef<number | null>(null);
+  const lastResetTokenRef = useRef(resetToken);
 
   const isControlled = selectedProjectId !== undefined;
   const activeProjectId = isControlled ? selectedProjectId : localSelectedId;
@@ -144,6 +147,14 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     if (!activeProjectId) return null;
     return WORK_PROJECTS.find((p) => p.id === activeProjectId) || null;
   }, [activeProjectId]);
+
+  useEffect(() => {
+    if (resetToken === lastResetTokenRef.current) return;
+    lastResetTokenRef.current = resetToken;
+    setViewMode('space');
+    setActiveCategory('all');
+    setSearchQuery('');
+  }, [resetToken]);
 
   useEffect(() => {
     try {
@@ -482,7 +493,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                   onClick={() => handleShare(selectedProject)}
                   aria-label="Share project"
                   className="shrink-0 p-1 -mr-1 hover:opacity-65 transition-opacity"
-                  style={{ color: 'var(--wf-text-subtle)' }}
+                  style={{ color: 'var(--wf-text)' }}
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -495,7 +506,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
+                      d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z"
                     />
                   </svg>
                 </button>

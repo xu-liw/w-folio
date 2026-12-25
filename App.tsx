@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Header } from './components/Header';
 import { SidebarMenu } from './components/SidebarMenu';
 import { EntryModal } from './components/EntryModal';
+import { CustomCursor } from './components/CustomCursor';
 import { BegoniaIcon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { WorksPage } from './pages/WorksPage';
@@ -12,6 +13,22 @@ import { INITIAL_ENTRIES, INITIAL_SETTINGS } from './data/entries';
 
 type TabKey = 'home' | 'works' | 'guide' | 'about';
 type ThemeMode = 'light' | 'dark';
+
+const WORKS_VIEW_STORAGE_KEYS = [
+  'wfolio_works_view_mode',
+  'wfolio_works_category',
+  'works_view_mode',
+  'works_category',
+];
+
+const clearWorksSessionState = () => {
+  try {
+    WORKS_VIEW_STORAGE_KEYS.forEach((key) => {
+      window.sessionStorage.removeItem(key);
+    });
+  } catch {
+  }
+};
 
 const getAssetUrl = (path: string): string => {
   if (!path) return '';
@@ -166,6 +183,7 @@ export function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     initialRoute.projectId
   );
+  const [worksResetToken, setWorksResetToken] = useState(0);
   const [viewingEntry, setViewingEntry] = useState<any | null>(() => {
     if (!initialRoute.entryId) return null;
     return (
@@ -184,6 +202,10 @@ export function App() {
     try {
       window.localStorage.setItem('wfolio_theme', theme);
     } catch {
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#000046' : '#f8f8f6');
     }
   }, [theme]);
 
@@ -281,6 +303,10 @@ export function App() {
       document.body.style.overflow = '';
       if (tab === 'guide') {
         setGuideInitialFilter('all');
+      }
+      if (tab === 'works') {
+        clearWorksSessionState();
+        setWorksResetToken((prev) => prev + 1);
       }
       setActiveTab(tab);
 
@@ -392,7 +418,7 @@ export function App() {
 
       {isLoading && (
         <div
-          className={`fixed inset-0 z-[120] bg-[#000046] flex flex-col items-center justify-center transition-opacity duration-[600ms] ease-out ${
+          className={`fixed inset-0 z-[120] bg-[#000046] flex flex-col items-center justify-center transition-opacity duration-600 ${
             loaderFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
           style={{
@@ -400,17 +426,13 @@ export function App() {
               'radial-gradient(circle at 50% 42%, rgba(255,255,255,0.08) 0%, rgba(0,0,70,0) 62%)',
           }}
         >
-          <div
-            className={`transition-transform duration-[600ms] ease-out ${
-              loaderFading ? 'scale-110' : 'scale-100'
-            }`}
-          >
-            <div className="wf-loader-spin text-white">
-              <BegoniaIcon className="w-10 h-10" />
-            </div>
+          <div className="wf-loader-spin text-white">
+            <BegoniaIcon className="w-10 h-10" />
           </div>
         </div>
       )}
+
+      <CustomCursor />
 
       <Header
         onOpenMenu={() => setMenuOpen(true)}
@@ -447,6 +469,7 @@ export function App() {
               selectedProjectId={selectedProjectId}
               onOpenProject={handleOpenProject}
               onCloseProject={handleCloseProject}
+              resetToken={worksResetToken}
               footer={<Footer />}
             />
           )}
@@ -467,6 +490,7 @@ export function App() {
               getAssetUrl={getAssetUrl}
               renderContentBlocks={renderContentBlocks}
               onNavigate={handleNavigate}
+              onOpenProject={handleOpenProject}
               footer={<Footer />}
             />
           )}

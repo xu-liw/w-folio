@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 type TabKey = 'home' | 'works' | 'guide' | 'about';
 
@@ -7,17 +7,19 @@ interface AboutPageProps {
   getAssetUrl: (path: string) => string;
   renderContentBlocks: (blocks: any[]) => React.ReactNode;
   onNavigate: (tab: TabKey) => void;
+  onOpenProject?: (projectId: string) => void;
   footer?: React.ReactNode;
 }
 
-interface TimelineEntry {
+interface TimelineItem {
   zh: string;
   en: string;
+  projectId?: string;
 }
 
 interface TimelineGroup {
   year: string;
-  entries: TimelineEntry[];
+  items: TimelineItem[];
 }
 
 const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
@@ -27,19 +29,26 @@ const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'about', label: 'about' },
 ];
 
+const METADATA_INLINE = [
+  'Taipei, Taiwan',
+  'Design, Video & Notes',
+  'Eating, Walking, Taking Photos',
+];
+
 const AWARDS: TimelineGroup[] = [
   {
     year: '2026',
-    entries: [
+    items: [
       {
         zh: '臺師大實習故事競賽 圖文組 第一名《媽媽，成為母親的路上》',
         en: '1st Place, Image/Text Category — NTNU Internship Story Competition',
+        projectId: 'midwife',
       },
     ],
   },
   {
     year: '2025',
-    entries: [
+    items: [
       {
         zh: '臺師大程式設計通識課程專題競賽 佳作《師大尋奇——什麼都找，什麼都不奇怪》',
         en: 'Honorable Mention — NTNU General Programming Course Project Competition',
@@ -51,16 +60,17 @@ const AWARDS: TimelineGroup[] = [
 const EXHIBITIONS: TimelineGroup[] = [
   {
     year: '2026',
-    entries: [
+    items: [
       {
         zh: '山線未眠 167｜1998 勝興・回憶舊山線線上策展',
         en: 'Shengxing 167: 1998 Old Mountain Line (Online Exhibition)',
+        projectId: 'shengxing-167',
       },
     ],
   },
   {
     year: '2025',
-    entries: [
+    items: [
       {
         zh: '詩意・詩境—文學跨界 × 數位轉譯（臺灣文學糧倉）',
         en: 'Poetics & Poetic Realms — Literary Crossovers × Digital Translation, Taiwan Literature Hub',
@@ -72,39 +82,39 @@ const EXHIBITIONS: TimelineGroup[] = [
 const EXPERIENCE: TimelineGroup[] = [
   {
     year: '2026',
-    entries: [
+    items: [
       {
-        zh: '國立臺灣師範大學 健康促進與衛生教育學系 健康週｜廣宣股 股長',
+        zh: '健康促進與衛生教育學系 健康週｜廣宣股 股長',
         en: 'Publicity Lead — Health Week, Dept. of Health Promotion & Health Education, NTNU',
       },
       {
-        zh: '國立臺灣師範大學 蘭陽同鄉校友會 蘭陽週｜美宣股 股長',
+        zh: '蘭陽同鄉校友會 蘭陽週｜美宣股 股長',
         en: 'Visual Design Lead — Lanyang Week, NTNU Kavalan Club',
       },
       {
-        zh: '國立臺灣師範大學 蘭陽同鄉校友會 返鄉服務隊｜美宣股',
+        zh: '蘭陽同鄉校友會 返鄉服務隊｜美宣股',
         en: 'Visual Design Team — Return-to-Hometown Service Team, NTNU Kavalan Club',
       },
     ],
   },
   {
     year: '2025',
-    entries: [
+    items: [
       {
-        zh: '國立臺灣師範大學 健康促進與衛生教育學系 健康週｜廣宣股 股長',
+        zh: '健康促進與衛生教育學系 健康週｜廣宣股 股長',
         en: 'Publicity Lead — Health Week, Dept. of Health Promotion & Health Education, NTNU',
       },
       {
-        zh: '國立臺灣師範大學 蘭陽同鄉校友會 蘭陽週｜美宣股 股長',
+        zh: '蘭陽同鄉校友會 蘭陽週｜美宣股 股長',
         en: 'Visual Design Lead — Lanyang Week, NTNU Kavalan Club',
       },
     ],
   },
   {
     year: '2024',
-    entries: [
+    items: [
       {
-        zh: '國立臺灣師範大學 蘭陽同鄉校友會 蘭陽週｜美宣股',
+        zh: '蘭陽同鄉校友會 蘭陽週｜美宣股',
         en: 'Visual Design Team — Lanyang Week, NTNU Kavalan Club',
       },
     ],
@@ -122,141 +132,405 @@ const isPlaceholderImage = (src?: string): boolean => {
   );
 };
 
-const TimelineSection: React.FC<{ title: string; groups: TimelineGroup[] }> = ({
-  title,
-  groups,
-}) => (
-  <section className="mt-12">
-    <div
-      className="flex items-baseline justify-between gap-4 border-b pb-4 mb-6 flex-nowrap"
-      style={{ borderColor: 'var(--wf-border)' }}
-    >
-      <span
-        className="font-serif text-base sm:text-lg tracking-[0.08em] whitespace-nowrap uppercase"
-        style={{ color: 'var(--wf-text)' }}
-      >
-        {title}
-      </span>
-    </div>
+interface RevealSectionProps {
+  title: string;
+  groups: TimelineGroup[];
+  onOpenProject?: (projectId: string) => void;
+}
 
-    <div className="space-y-6">
-      {groups.map((group) => (
-        <div key={`${title}-${group.year}`} className="space-y-3">
-          <p
-            className="text-xs tracking-[0.14em]"
-            style={{ color: 'var(--wf-text-subtle)' }}
+const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenProject }) => {
+  const sectionRef = useRef<HTMLElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let ticking = false;
+    const updateProgress = () => {
+      const rail = railRef.current;
+      if (!rail) return;
+      const rect = rail.getBoundingClientRect();
+      const viewAnchor = window.innerHeight * 0.6;
+      const raw = (viewAnchor - rect.top) / Math.max(rect.height, 1);
+      setProgress(Math.max(0, Math.min(1, raw)));
+    };
+
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        updateProgress();
+        ticking = false;
+      });
+    };
+
+    updateProgress();
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  let itemCounter = 0;
+
+  return (
+    <section
+      ref={sectionRef}
+      className={`mt-14 sm:mt-16 wf-reveal-block ${visible ? 'is-visible' : ''}`}
+    >
+      <div className="pb-3 mb-7 relative">
+        <h2
+          className="font-serif text-sm sm:text-[15px] tracking-[0.14em] uppercase"
+          style={{ color: 'var(--wf-text)' }}
+        >
+          {title}
+        </h2>
+        <span
+          className="wf-hairline block absolute bottom-0 inset-x-0 h-px origin-left"
+          style={{ backgroundColor: 'var(--wf-border)' }}
+        />
+      </div>
+
+      <div ref={railRef} className="relative pl-6 sm:pl-7 space-y-8 sm:space-y-9">
+        <span
+          aria-hidden="true"
+          className="absolute left-[4px] -translate-x-1/2 top-[11px] bottom-[11px] w-px"
+          style={{ backgroundColor: 'var(--wf-border)' }}
+        />
+        <span
+          aria-hidden="true"
+          className="absolute left-[4px] -translate-x-1/2 top-[11px] w-px origin-top transition-transform duration-150 ease-out"
+          style={{
+            height: 'calc(100% - 22px)',
+            backgroundColor: 'var(--wf-text)',
+            opacity: 0.4,
+            transform: `scaleY(${progress})`,
+          }}
+        />
+        <span
+          aria-hidden="true"
+          className="absolute left-[4px] -translate-x-1/2 -translate-y-1/2 w-[8px] h-[8px] rounded-full pointer-events-none transition-[top] duration-150 ease-out z-10"
+          style={{
+            top: `calc(11px + (100% - 22px) * ${progress})`,
+            backgroundColor: 'var(--wf-text)',
+            boxShadow: '0 0 0 3px var(--wf-bg)',
+          }}
+        />
+
+        {groups.map((group) => (
+          <div
+            key={group.year}
+            className="grid grid-cols-1 sm:grid-cols-[3.75rem_1fr] gap-y-2 sm:gap-x-5 items-baseline"
           >
-            {group.year}
-          </p>
-          <div className="space-y-3.5">
-            {group.entries.map((entry, idx) => (
-              <div key={`${title}-${group.year}-${idx}`} className="space-y-0.5">
-                <p
-                  className="font-serif text-[15px] sm:text-base leading-snug"
-                  style={{ color: 'var(--wf-text)' }}
-                >
-                  {entry.zh}
-                </p>
-                <p
-                  className="text-xs sm:text-[13px] leading-relaxed"
-                  style={{ color: 'var(--wf-text-subtle)' }}
-                >
-                  {entry.en}
-                </p>
-              </div>
-            ))}
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="absolute left-[-20px] sm:left-[-24px] -translate-x-1/2 top-[11px] -translate-y-1/2 w-[6px] h-[6px] rounded-full border z-[5]"
+                style={{
+                  backgroundColor: 'var(--wf-bg)',
+                  borderColor: 'var(--wf-border-strong)',
+                }}
+              />
+              <span
+                className="block text-xs leading-[22px] tracking-[0.1em] tabular-nums wf-fade-up"
+                style={{
+                  color: 'var(--wf-text-muted)',
+                  transitionDelay: `${itemCounter * 60}ms`,
+                }}
+              >
+                {group.year}
+              </span>
+            </div>
+
+            <div className="space-y-4 sm:space-y-5">
+              {group.items.map((item) => {
+                const delay = itemCounter * 60;
+                itemCounter += 1;
+                const isClickable = Boolean(item.projectId && onOpenProject);
+
+                if (isClickable) {
+                  return (
+                    <button
+                      key={`${group.year}-${item.zh}`}
+                      type="button"
+                      onClick={() => onOpenProject?.(item.projectId!)}
+                      className="wf-fade-up group block text-left w-full focus:outline-none"
+                      style={{ transitionDelay: `${delay}ms` }}
+                    >
+                      <p
+                        className="font-serif text-[15px] sm:text-base leading-relaxed group-hover:opacity-75 transition-opacity"
+                        style={{ color: 'var(--wf-text)' }}
+                      >
+                        <span className="underline decoration-transparent group-hover:decoration-current underline-offset-4 transition-colors duration-200">
+                          {item.zh}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="ml-1 text-xs opacity-45 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-200 inline-block whitespace-nowrap"
+                        >
+                          ↗
+                        </span>
+                      </p>
+                      <p
+                        className="text-xs sm:text-[13px] leading-relaxed mt-0.5 group-hover:opacity-80 transition-opacity"
+                        style={{ color: 'var(--wf-text-muted)' }}
+                      >
+                        {item.en}
+                      </p>
+                    </button>
+                  );
+                }
+
+                return (
+                  <div
+                    key={`${group.year}-${item.zh}`}
+                    className="wf-fade-up"
+                    style={{ transitionDelay: `${delay}ms` }}
+                  >
+                    <p
+                      className="font-serif text-[15px] sm:text-base leading-relaxed"
+                      style={{ color: 'var(--wf-text)' }}
+                    >
+                      {item.zh}
+                    </p>
+                    <p
+                      className="text-xs sm:text-[13px] leading-relaxed mt-0.5"
+                      style={{ color: 'var(--wf-text-muted)' }}
+                    >
+                      {item.en}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
-  </section>
-);
+        ))}
+      </div>
+    </section>
+  );
+};
 
 export const AboutPage: React.FC<AboutPageProps> = ({
   appSettings,
   getAssetUrl,
   renderContentBlocks,
   onNavigate,
+  onOpenProject,
   footer,
 }) => {
-  const [coverLoaded, setCoverLoaded] = useState(false);
   const coverRaw =
     appSettings?.aboutCover || appSettings?.aboutCoverImageUrl || appSettings?.aboutHeroImage || '';
   const coverSrc = coverRaw ? getAssetUrl(coverRaw) : '';
   const hasRealCover = !isPlaceholderImage(coverSrc);
   const updatedDate = appSettings?.aboutUpdatedAt || '2026/12/22';
 
+  const [mounted, setMounted] = useState(false);
+  const introRef = useRef<HTMLDivElement>(null);
+  const [introVisible, setIntroVisible] = useState(false);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  useEffect(() => {
+    const el = introRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIntroVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div
       className="min-h-[calc(100dvh-3.5rem)] flex flex-col transition-colors duration-300"
       style={{ backgroundColor: 'var(--wf-bg)' }}
     >
-      <div className="relative w-full h-44 sm:h-60 overflow-hidden bg-gradient-to-br from-[#000053] via-[#06064a] to-[#0f103f] select-none">
+      <style>{`
+        .wf-hero-fade {
+          opacity: 0;
+          transition: opacity 0.65s ease-out;
+        }
+        .wf-hero-fade.is-open {
+          opacity: 1;
+        }
+        .wf-mask-rise {
+          transform: translateY(105%);
+          opacity: 0;
+          transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+        }
+        .wf-mask-rise.is-open {
+          transform: translateY(0);
+          opacity: 1;
+        }
+        .wf-hairline {
+          transform: scaleX(0);
+          transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .wf-reveal-block.is-visible .wf-hairline {
+          transform: scaleX(1);
+        }
+        .wf-fade-up {
+          opacity: 0;
+          transform: translateY(12px);
+          filter: blur(3px);
+          transition:
+            opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+            transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+            filter 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .wf-reveal-block.is-visible .wf-fade-up {
+          opacity: 1;
+          transform: translateY(0);
+          filter: blur(0);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .wf-hero-fade,
+          .wf-mask-rise,
+          .wf-hairline,
+          .wf-fade-up {
+            transition: none !important;
+            transform: none !important;
+            filter: none !important;
+            opacity: 1 !important;
+          }
+        }
+      `}</style>
+
+      <div
+        className={`relative w-full h-56 sm:h-72 md:h-80 overflow-hidden bg-gradient-to-br from-[#000053] via-[#06064a] to-[#0f103f] select-none wf-hero-fade ${
+          mounted ? 'is-open' : ''
+        }`}
+      >
         {hasRealCover && (
-          <img
-            src={coverSrc}
-            alt="about"
-            draggable={false}
-            onContextMenu={(e) => e.preventDefault()}
-            onDragStart={(e) => e.preventDefault()}
-            onLoad={() => setCoverLoaded(true)}
-            className={`w-full h-full object-cover select-none transition-opacity duration-500 ${
-              coverLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
+          <>
+            <img
+              src={coverSrc}
+              alt="about"
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+              className="w-full h-full object-cover object-[50%_50%] md:object-[50%_62%] select-none"
+            />
+            <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/45 via-black/15 to-transparent pointer-events-none" />
+          </>
         )}
-        <div className="absolute inset-0 max-w-3xl mx-auto px-5 sm:px-8 flex flex-col justify-end pb-7 drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)]">
-          <h1 className="font-serif text-3xl sm:text-4xl text-white tracking-tight">
-            about
-          </h1>
-          <p className="text-xs tracking-[0.18em] text-white/90 mt-1">
-            w. folio
-          </p>
+        <div className="absolute inset-0 max-w-3xl mx-auto px-5 sm:px-8 flex flex-col justify-end pb-7 sm:pb-8">
+          <div className="overflow-hidden">
+            <h1
+              className={`font-serif text-3xl sm:text-4xl text-white tracking-tight drop-shadow-[0_1px_10px_rgba(0,0,0,0.4)] wf-mask-rise ${
+                mounted ? 'is-open' : ''
+              }`}
+              style={{ transitionDelay: '140ms' }}
+            >
+              about
+            </h1>
+          </div>
+          <div className="overflow-hidden">
+            <p
+              className={`text-xs tracking-[0.18em] text-white/90 mt-1 drop-shadow-[0_1px_8px_rgba(0,0,0,0.4)] wf-mask-rise ${
+                mounted ? 'is-open' : ''
+              }`}
+              style={{ transitionDelay: '220ms' }}
+            >
+              w. folio
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 pt-10 sm:pt-12 pb-16 flex-1">
+      <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-16 flex-1">
         <div
-          className="flex items-baseline justify-between gap-4 border-b pb-4 mb-8 flex-nowrap"
-          style={{ borderColor: 'var(--wf-border)' }}
+          ref={introRef}
+          className={`wf-reveal-block ${introVisible ? 'is-visible' : ''}`}
         >
-          <span
-            className="font-serif text-base sm:text-lg tracking-[0.08em] whitespace-nowrap"
-            style={{ color: 'var(--wf-text)' }}
-          >
-            LIWEI HSU
-          </span>
-          <span
-            className="text-xs tracking-[0.1em] whitespace-nowrap shrink-0"
-            style={{ color: 'var(--wf-text-subtle)' }}
-          >
-            {updatedDate}
-          </span>
-        </div>
+          <div className="flex items-baseline justify-between gap-4 pb-3 relative flex-nowrap">
+            <span
+              className="font-serif text-base sm:text-lg tracking-[0.08em] whitespace-nowrap wf-fade-up"
+              style={{ color: 'var(--wf-text)' }}
+            >
+              LIWEI HSU
+            </span>
+            <span
+              className="text-xs tracking-[0.1em] tabular-nums whitespace-nowrap shrink-0 wf-fade-up"
+              style={{ color: 'var(--wf-text-muted)', transitionDelay: '60ms' }}
+            >
+              {updatedDate}
+            </span>
+            <span
+              className="wf-hairline block absolute bottom-0 inset-x-0 h-px origin-left"
+              style={{ backgroundColor: 'var(--wf-border)' }}
+            />
+          </div>
 
-        <div
-          className="font-serif text-[15px] sm:text-base leading-[1.95] space-y-5"
-          style={{ color: 'var(--wf-text-body)' }}
-        >
-          {appSettings?.aboutContent ? (
-            Array.isArray(appSettings.aboutContent) ? (
-              renderContentBlocks(appSettings.aboutContent)
+          <p
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs tracking-[0.04em] mt-4 mb-7 wf-fade-up"
+            style={{ color: 'var(--wf-text-muted)', transitionDelay: '100ms' }}
+          >
+            {METADATA_INLINE.map((part, idx) => (
+              <React.Fragment key={part}>
+                {idx > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="w-[3px] h-[3px] rounded-full opacity-50"
+                    style={{ backgroundColor: 'var(--wf-text-subtle)' }}
+                  />
+                )}
+                <span>{part}</span>
+              </React.Fragment>
+            ))}
+          </p>
+
+          <div
+            className="font-serif text-[15px] sm:text-base leading-[1.95] space-y-5 wf-fade-up"
+            style={{ color: 'var(--wf-text-body)', transitionDelay: '160ms' }}
+          >
+            {appSettings?.aboutContent ? (
+              Array.isArray(appSettings.aboutContent) ? (
+                renderContentBlocks(appSettings.aboutContent)
+              ) : (
+                <p className="whitespace-pre-line">{String(appSettings.aboutContent)}</p>
+              )
             ) : (
-              <p className="whitespace-pre-line">{String(appSettings.aboutContent)}</p>
-            )
-          ) : (
-            <p>
-              這裡是 w. folio，用來放我平常做的作品，和一些想留下來的生活紀錄。
-            </p>
-          )}
+              <p>
+                這裡是 w. folio，用來放我平常做的作品，和一些想留下來的生活紀錄。
+              </p>
+            )}
+          </div>
         </div>
 
-        <TimelineSection title="AWARDS" groups={AWARDS} />
-        <TimelineSection title="EXHIBITIONS" groups={EXHIBITIONS} />
-        <TimelineSection title="EXPERIENCE" groups={EXPERIENCE} />
+        <TimelineSection title="AWARDS" groups={AWARDS} onOpenProject={onOpenProject} />
+        <TimelineSection title="EXHIBITIONS" groups={EXHIBITIONS} onOpenProject={onOpenProject} />
+        <TimelineSection title="EXPERIENCE" groups={EXPERIENCE} onOpenProject={onOpenProject} />
 
         <div
-          className="mt-14 pt-10 border-t flex flex-col items-center gap-6"
+          className="mt-16 pt-10 border-t flex flex-col items-center gap-6"
           style={{ borderColor: 'var(--wf-border)' }}
         >
           <p className="font-serif text-lg" style={{ color: 'var(--wf-text)' }}>
@@ -290,7 +564,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               aria-label="YouTube"
-              className="hover:opacity-65 transition-opacity"
+              className="hover:opacity-65 hover:-translate-y-0.5 transition-all duration-200"
               style={{ color: 'var(--wf-text)' }}
             >
               <svg
@@ -308,7 +582,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram"
-              className="hover:opacity-65 transition-opacity"
+              className="hover:opacity-65 hover:-translate-y-0.5 transition-all duration-200"
               style={{ color: 'var(--wf-text)' }}
             >
               <svg
@@ -326,7 +600,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Google Maps"
-              className="hover:opacity-65 transition-opacity"
+              className="hover:opacity-65 hover:-translate-y-0.5 transition-all duration-200"
               style={{ color: 'var(--wf-text)' }}
             >
               <svg
@@ -353,7 +627,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
             <a
               href="mailto:willy2005109@gmail.com"
               aria-label="Email"
-              className="hover:opacity-65 transition-opacity"
+              className="hover:opacity-65 hover:-translate-y-0.5 transition-all duration-200"
               style={{ color: 'var(--wf-text)' }}
             >
               <svg

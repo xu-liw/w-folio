@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bars3Icon, BegoniaIcon } from './Icons';
+import { Bars3Icon } from './Icons';
 
 interface HeaderProps {
   onOpenMenu: () => void;
@@ -49,12 +49,12 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="p-2 hover:opacity-70 transition-opacity focus:outline-none"
+            className="p-2 -mr-2 hover:opacity-70 transition-opacity focus:outline-none"
             style={{ color: 'var(--wf-text)' }}
           >
             {theme === 'dark' ? (
@@ -88,16 +88,6 @@ export const Header: React.FC<HeaderProps> = ({
                 />
               </svg>
             )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onGoHome}
-            aria-label="Go home"
-            className="p-2 -mr-2 hover:opacity-70 transition-opacity focus:outline-none"
-            style={{ color: 'var(--wf-text)' }}
-          >
-            <BegoniaIcon className="w-5 h-5" />
           </button>
         </div>
       </div>

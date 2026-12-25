@@ -3,7 +3,7 @@ export interface GeoLocation {
   longitude: number;
 }
 
-export type ContentBlock = 
+export type ContentBlock =
   | { id: string; type: 'text'; content: string }
   | { id: string; type: 'image'; url: string; caption?: string };
 
@@ -11,19 +11,19 @@ export interface GuideEntry {
   id: number;
   name: string;
   mapLink: string;
-  guideRating: number; // 1-3 stars
-  // guideReview can be string (legacy) or ContentBlock[] (new)
-  guideReview: string | ContentBlock[]; 
+  guideRating: number;
+  guideReview: string | ContentBlock[];
   photoUrl: string;
   photos?: string[];
-  timestamp: number;
-  updatedAt?: number; // Last edited time
-  coordinates?: { lat: number, lng: number };
+  timestamp?: number;
+  updatedAt?: number;
+  coordinates?: { lat: number; lng: number };
   country?: string;
   city?: string;
   address?: string;
   cuisine?: string;
-  category: 'dining' | 'travel' | 'story'; // New field for categorization
+  category: 'dining' | 'travel' | 'story';
+  featured?: boolean;
 }
 
 export interface LinkItem {
@@ -34,9 +34,9 @@ export interface LinkItem {
 
 export interface AppSettings {
   coverImageUrl?: string;
-  aboutCoverImageUrl?: string; // New independent cover for About page
-  authorIntro?: string; // Legacy simple string, kept for fallback
-  aboutContent?: ContentBlock[]; // New rich text content
+  aboutCoverImageUrl?: string;
+  authorIntro?: string;
+  aboutContent?: ContentBlock[];
   socialLinks?: LinkItem[];
 }
 
