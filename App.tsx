@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Header } from './components/Header';
+import { BackToTopOrb } from './components/BackToTopOrb';
 import { SidebarMenu } from './components/SidebarMenu';
 import { EntryModal } from './components/EntryModal';
 import { CustomCursor } from './components/CustomCursor';
@@ -91,6 +92,13 @@ const getInitialTheme = (): ThemeMode => {
   return 'light';
 };
 
+const getYouTubeEmbedUrl = (url: string): string | null => {
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/
+  );
+  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+};
+
 const renderContentBlocks = (blocks: any[]): React.ReactNode => {
   if (!Array.isArray(blocks)) return null;
   return blocks.map((block, index) => {
@@ -123,6 +131,31 @@ const renderContentBlocks = (blocks: any[]): React.ReactNode => {
             onDragStart={(e) => e.preventDefault()}
             className="w-full h-auto object-cover select-none"
           />
+          {block.caption && (
+            <p className="text-xs mt-1.5" style={{ color: 'var(--wf-text-subtle)' }}>
+              {block.caption}
+            </p>
+          )}
+        </div>
+      );
+    }
+    if (block?.type === 'video' && block.url) {
+      const embedUrl = getYouTubeEmbedUrl(block.url);
+      if (!embedUrl) return null;
+      return (
+        <div key={index} className="my-6">
+          <div
+            className="relative w-full aspect-video overflow-hidden"
+            style={{ backgroundColor: 'var(--wf-surface)' }}
+          >
+            <iframe
+              src={embedUrl}
+              title={block.caption || 'YouTube video'}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="w-full h-full border-0"
+            />
+          </div>
           {block.caption && (
             <p className="text-xs mt-1.5" style={{ color: 'var(--wf-text-subtle)' }}>
               {block.caption}
@@ -433,6 +466,8 @@ export function App() {
       )}
 
       <CustomCursor />
+
+      <BackToTopOrb scrollContainerRef={mainScrollRef} />
 
       <Header
         onOpenMenu={() => setMenuOpen(true)}

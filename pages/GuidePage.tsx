@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BegoniaIcon, MagnifyingGlassIcon } from '../components/Icons';
 
 export type GuideFilterType = 'all' | 'food' | 'places' | 'journal';
@@ -19,8 +19,6 @@ const GUIDE_TABS: Array<{ key: GuideFilterType; label: string }> = [
   { key: 'journal', label: 'journal' },
 ];
 
-const DEFAULT_DINING_TYPES = ['正餐', '甜點', '小吃'];
-
 const isPlaceholderImage = (src?: string): boolean => {
   if (!src) return true;
   const lower = src.toLowerCase();
@@ -35,7 +33,7 @@ const isPlaceholderImage = (src?: string): boolean => {
 const normalizeCategory = (entry: any): GuideFilterType => {
   const raw = String(entry.category || entry.type || entry.section || '').toLowerCase();
   if (raw === 'dining' || raw === 'food') return 'food';
-  if (raw === 'travel' || raw === 'place' || raw === 'places') return 'places';
+  if (raw === 'travel' || raw === 'place' || raw === 'temple') return 'places';
   if (raw === 'story' || raw === 'journal') return 'journal';
   return 'food';
 };
@@ -90,6 +88,8 @@ const formatDistance = (km: number): string => {
   return `${Math.round(km)} km`;
 };
 
+const getCountry = (entry: any): string => String(entry.country || '').trim();
+const getCuisine = (entry: any): string => String(entry.cuisine || '').trim();
 const getDiningType = (entry: any): string =>
   String(entry.diningType || entry.mealType || '').trim();
 
@@ -109,38 +109,97 @@ export const GuidePage: React.FC<GuidePageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
 
-  const countries = useMemo(() => {
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicatorStyle, setIndicatorStyle] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      const activeBtn = tabRefs.current[activeFilter];
+      if (!activeBtn) return;
+      setIndicatorStyle({
+        left: activeBtn.offsetLeft,
+        width: activeBtn.offsetWidth,
+        ready: true,
+      });
+    };
+
+    updateIndicator();
+    window.addEventListener('resize', updateIndicator);
+    return () => window.removeEventListener('resize', updateIndicator);
+  }, [activeFilter]);
+
+  const tabEntries = useMemo(() => {
+    if (activeFilter === 'all') return entries;
+    return entries.filter((entry) => normalizeCategory(entry) === activeFilter);
+  }, [entries, activeFilter]);
+
+  const availableCountries = useMemo(() => {
     const set = new Set<string>();
-    entries.forEach((entry) => {
-      const c = String(entry.country || '').trim();
+    tabEntries.forEach((entry) => {
+      if (activeFilter === 'food') {
+        if (selectedCuisine !== 'all' && getCuisine(entry) !== selectedCuisine) return;
+        if (selectedDiningType !== 'all' && getDiningType(entry) !== selectedDiningType) return;
+      }
+      const c = getCountry(entry);
       if (c) set.add(c);
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-  }, [entries]);
+  }, [tabEntries, activeFilter, selectedCuisine, selectedDiningType]);
 
-  const foodEntries = useMemo(
-    () => entries.filter((entry) => normalizeCategory(entry) === 'food'),
-    [entries]
-  );
-
-  const cuisines = useMemo(() => {
+  const availableCuisines = useMemo(() => {
+    if (activeFilter !== 'food') return [] as string[];
     const set = new Set<string>();
-    foodEntries.forEach((entry) => {
-      const c = String(entry.cuisine || '').trim();
+    tabEntries.forEach((entry) => {
+      if (selectedCountry !== 'all' && getCountry(entry) !== selectedCountry) return;
+      if (selectedDiningType !== 'all' && getDiningType(entry) !== selectedDiningType) return;
+      const c = getCuisine(entry);
       if (c) set.add(c);
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-  }, [foodEntries]);
+  }, [tabEntries, activeFilter, selectedCountry, selectedDiningType]);
 
-  const diningTypes = useMemo(() => {
-    const set = new Set<string>(DEFAULT_DINING_TYPES);
-    foodEntries.forEach((entry) => {
+  const availableDiningTypes = useMemo(() => {
+    if (activeFilter !== 'food') return [] as string[];
+    const set = new Set<string>();
+    tabEntries.forEach((entry) => {
+      if (selectedCountry !== 'all' && getCountry(entry) !== selectedCountry) return;
+      if (selectedCuisine !== 'all' && getCuisine(entry) !== selectedCuisine) return;
       const t = getDiningType(entry);
       if (t) set.add(t);
     });
-    return Array.from(set);
-  }, [foodEntries]);
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  }, [tabEntries, activeFilter, selectedCountry, selectedCuisine]);
+
+  useEffect(() => {
+    if (selectedCountry !== 'all' && !availableCountries.includes(selectedCountry)) {
+      setSelectedCountry('all');
+    }
+  }, [selectedCountry, availableCountries]);
+
+  useEffect(() => {
+    if (selectedCuisine !== 'all' && !availableCuisines.includes(selectedCuisine)) {
+      setSelectedCuisine('all');
+    }
+  }, [selectedCuisine, availableCuisines]);
+
+  useEffect(() => {
+    if (selectedDiningType !== 'all' && !availableDiningTypes.includes(selectedDiningType)) {
+      setSelectedDiningType('all');
+    }
+  }, [selectedDiningType, availableDiningTypes]);
+
+  const showRegionRow = availableCountries.length > 1 || selectedCountry !== 'all';
+  const showCuisineRow =
+    activeFilter === 'food' && (availableCuisines.length > 1 || selectedCuisine !== 'all');
+  const showTypeRow =
+    activeFilter === 'food' && (availableDiningTypes.length > 1 || selectedDiningType !== 'all');
+  const hasAnyFilterOptions = showRegionRow || showCuisineRow || showTypeRow;
 
   const activeFilterCount =
     (selectedCountry !== 'all' ? 1 : 0) +
@@ -195,16 +254,13 @@ export const GuidePage: React.FC<GuidePageProps> = ({
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    const list = entries
+    const list = tabEntries
       .filter((entry) => {
-        if (activeFilter !== 'all' && normalizeCategory(entry) !== activeFilter) {
-          return false;
-        }
-        if (selectedCountry !== 'all' && String(entry.country || '').trim() !== selectedCountry) {
+        if (selectedCountry !== 'all' && getCountry(entry) !== selectedCountry) {
           return false;
         }
         if (activeFilter === 'food') {
-          if (selectedCuisine !== 'all' && String(entry.cuisine || '').trim() !== selectedCuisine) {
+          if (selectedCuisine !== 'all' && getCuisine(entry) !== selectedCuisine) {
             return false;
           }
           if (selectedDiningType !== 'all' && getDiningType(entry) !== selectedDiningType) {
@@ -270,7 +326,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
 
     return list;
   }, [
-    entries,
+    tabEntries,
     activeFilter,
     selectedCountry,
     selectedCuisine,
@@ -280,15 +336,63 @@ export const GuidePage: React.FC<GuidePageProps> = ({
     userCoords,
   ]);
 
+  const gridAnimationKey = `${activeFilter}|${selectedCountry}|${selectedCuisine}|${selectedDiningType}|${sortMode}|${searchQuery.trim()}`;
+
   const markLoaded = (url: string) => {
     setLoadedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
   };
+
+  const markFailed = (url: string) => {
+    setFailedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  };
+
+  const renderFilterChip = (
+    label: string,
+    active: boolean,
+    onClick: () => void,
+    key: string
+  ) => (
+    <button
+      key={key}
+      type="button"
+      onClick={onClick}
+      className="relative text-xs py-0.5 transition-all duration-200 hover:opacity-80 active:scale-[0.94] focus:outline-none"
+      style={{
+        color: active ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+      }}
+    >
+      <span>{label}</span>
+      <span
+        className="block h-px w-full origin-left transition-transform duration-300 ease-out"
+        style={{
+          backgroundColor: 'var(--wf-text)',
+          transform: active ? 'scaleX(1)' : 'scaleX(0)',
+        }}
+      />
+    </button>
+  );
 
   return (
     <div
       className="min-h-[calc(100dvh-3.5rem)] flex flex-col transition-colors duration-300"
       style={{ backgroundColor: 'var(--wf-bg)' }}
     >
+      <style>{`
+        @keyframes wfCardIn {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 10px, 0) scale(0.985);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+          }
+        }
+        .wf-card-in {
+          animation: wfCardIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+      `}</style>
+
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-10 sm:pt-14 pb-16 flex-1">
         <div className="flex items-baseline justify-between flex-nowrap gap-3 mb-5">
           <h1
@@ -298,27 +402,28 @@ export const GuidePage: React.FC<GuidePageProps> = ({
             guide
           </h1>
           <span
-            className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap shrink-0"
+            className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap shrink-0 transition-opacity duration-200"
             style={{ color: 'var(--wf-text-subtle)' }}
           >
-            {filteredEntries.length} entries
+            {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
           </span>
         </div>
 
         <nav
           aria-label="Guide categories"
-          className="flex items-center gap-5 mb-5"
+          className="relative flex items-center justify-between sm:justify-start sm:gap-5 mb-5"
         >
           {GUIDE_TABS.map((tab) => {
             const active = activeFilter === tab.key;
             return (
               <button
                 key={tab.key}
+                ref={(el) => {
+                  tabRefs.current[tab.key] = el;
+                }}
                 type="button"
                 onClick={() => handleTabChange(tab.key)}
-                className={`text-xs tracking-[0.12em] uppercase py-1 transition-opacity hover:opacity-80 focus:outline-none ${
-                  active ? 'underline underline-offset-8' : ''
-                }`}
+                className="text-xs tracking-[0.12em] uppercase py-1.5 transition-all duration-200 hover:opacity-80 active:scale-[0.95] focus:outline-none"
                 style={{
                   color: active ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
                 }}
@@ -327,6 +432,17 @@ export const GuidePage: React.FC<GuidePageProps> = ({
               </button>
             );
           })}
+          {indicatorStyle.ready && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 h-px transition-all duration-300 ease-out"
+              style={{
+                left: indicatorStyle.left,
+                width: indicatorStyle.width,
+                backgroundColor: 'var(--wf-text)',
+              }}
+            />
+          )}
         </nav>
 
         <div className="mb-6">
@@ -354,7 +470,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 px-1 py-1 text-sm hover:opacity-70"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 px-1 py-1 text-sm transition-all duration-150 hover:opacity-70 active:scale-90"
                   style={{ color: 'var(--wf-text-subtle)' }}
                 >
                   ×
@@ -363,29 +479,37 @@ export const GuidePage: React.FC<GuidePageProps> = ({
             </div>
 
             <div className="flex items-center gap-4 sm:gap-5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setFilterOpen((prev) => !prev)}
-                aria-expanded={filterOpen}
-                className={`text-[11px] tracking-[0.14em] uppercase whitespace-nowrap py-1 transition-opacity hover:opacity-75 focus:outline-none ${
-                  filterOpen ? 'underline underline-offset-4' : ''
-                }`}
-                style={{
-                  color:
-                    filterOpen || activeFilterCount > 0
-                      ? 'var(--wf-text)'
-                      : 'var(--wf-text-subtle)',
-                }}
-              >
-                {activeFilterCount > 0 ? `filter (${activeFilterCount})` : 'filter'}
-              </button>
+              {hasAnyFilterOptions && (
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen((prev) => !prev)}
+                  aria-expanded={filterOpen}
+                  className="inline-flex items-center gap-1 text-[11px] tracking-[0.14em] uppercase whitespace-nowrap py-1 transition-all duration-200 hover:opacity-75 active:scale-[0.95] focus:outline-none"
+                  style={{
+                    color:
+                      filterOpen || activeFilterCount > 0
+                        ? 'var(--wf-text)'
+                        : 'var(--wf-text-subtle)',
+                  }}
+                >
+                  <span>{activeFilterCount > 0 ? `filter (${activeFilterCount})` : 'filter'}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`text-[9px] inline-block transition-transform duration-300 ${
+                      filterOpen ? 'rotate-180' : ''
+                    }`}
+                  >
+                    ▾
+                  </span>
+                </button>
+              )}
 
               <div className="relative">
                 <select
                   value={sortMode}
                   onChange={(e) => handleSortChange(e.target.value as SortMode)}
                   aria-label="排序方式"
-                  className="appearance-none rounded-none bg-transparent border-0 py-1 pl-0 pr-4 text-[11px] tracking-[0.06em] focus:outline-none cursor-pointer"
+                  className="appearance-none rounded-none bg-transparent border-0 py-1 pl-0 pr-4 text-[11px] tracking-[0.06em] transition-opacity duration-200 hover:opacity-75 focus:outline-none cursor-pointer"
                   style={{ color: 'var(--wf-text)' }}
                 >
                   <option value="default" style={{ color: '#000053' }}>
@@ -413,103 +537,79 @@ export const GuidePage: React.FC<GuidePageProps> = ({
 
           <div
             className={`grid transition-all duration-300 ease-out ${
-              filterOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+              filterOpen && hasAnyFilterOptions
+                ? 'grid-rows-[1fr] opacity-100'
+                : 'grid-rows-[0fr] opacity-0'
             }`}
           >
             <div className="overflow-hidden">
               <div
-                className="pt-4 pb-3 border-b space-y-3"
+                className={`pt-4 pb-3 border-b space-y-3 transition-transform duration-300 ease-out ${
+                  filterOpen && hasAnyFilterOptions ? 'translate-y-0' : '-translate-y-1.5'
+                }`}
                 style={{ borderColor: 'var(--wf-border)' }}
               >
-                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                  <span
-                    className="text-[10px] tracking-[0.16em] uppercase w-16 shrink-0"
-                    style={{ color: 'var(--wf-text-subtle)' }}
-                  >
-                    region
-                  </span>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 flex-1">
-                    {['all', ...countries].map((country) => {
-                      const active = selectedCountry === country;
-                      return (
-                        <button
-                          key={country}
-                          type="button"
-                          onClick={() => setSelectedCountry(country)}
-                          className={`text-xs transition-opacity hover:opacity-80 focus:outline-none ${
-                            active ? 'underline underline-offset-4' : ''
-                          }`}
-                          style={{
-                            color: active ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                          }}
-                        >
-                          {country === 'all' ? '全部' : country}
-                        </button>
-                      );
-                    })}
+                {showRegionRow && (
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+                    <span
+                      className="text-[10px] tracking-[0.16em] uppercase w-16 shrink-0"
+                      style={{ color: 'var(--wf-text-subtle)' }}
+                    >
+                      region
+                    </span>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 flex-1">
+                      {['all', ...availableCountries].map((country) =>
+                        renderFilterChip(
+                          country === 'all' ? '全部' : country,
+                          selectedCountry === country,
+                          () => setSelectedCountry(country),
+                          `country-${country}`
+                        )
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
 
-                {activeFilter === 'food' && (
-                  <>
-                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                      <span
-                        className="text-[10px] tracking-[0.16em] uppercase w-16 shrink-0"
-                        style={{ color: 'var(--wf-text-subtle)' }}
-                      >
-                        cuisine
-                      </span>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 flex-1">
-                        {['all', ...cuisines].map((cuisine) => {
-                          const active = selectedCuisine === cuisine;
-                          return (
-                            <button
-                              key={cuisine}
-                              type="button"
-                              onClick={() => setSelectedCuisine(cuisine)}
-                              className={`text-xs transition-opacity hover:opacity-80 focus:outline-none ${
-                                active ? 'underline underline-offset-4' : ''
-                              }`}
-                              style={{
-                                color: active ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                              }}
-                            >
-                              {cuisine === 'all' ? '全部' : cuisine}
-                            </button>
-                          );
-                        })}
-                      </div>
+                {showCuisineRow && (
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+                    <span
+                      className="text-[10px] tracking-[0.16em] uppercase w-16 shrink-0"
+                      style={{ color: 'var(--wf-text-subtle)' }}
+                    >
+                      cuisine
+                    </span>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 flex-1">
+                      {['all', ...availableCuisines].map((cuisine) =>
+                        renderFilterChip(
+                          cuisine === 'all' ? '全部' : cuisine,
+                          selectedCuisine === cuisine,
+                          () => setSelectedCuisine(cuisine),
+                          `cuisine-${cuisine}`
+                        )
+                      )}
                     </div>
+                  </div>
+                )}
 
-                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                      <span
-                        className="text-[10px] tracking-[0.16em] uppercase w-16 shrink-0"
-                        style={{ color: 'var(--wf-text-subtle)' }}
-                      >
-                        type
-                      </span>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 flex-1">
-                        {['all', ...diningTypes].map((type) => {
-                          const active = selectedDiningType === type;
-                          return (
-                            <button
-                              key={type}
-                              type="button"
-                              onClick={() => setSelectedDiningType(type)}
-                              className={`text-xs transition-opacity hover:opacity-80 focus:outline-none ${
-                                active ? 'underline underline-offset-4' : ''
-                              }`}
-                              style={{
-                                color: active ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                              }}
-                            >
-                              {type === 'all' ? '全部' : type}
-                            </button>
-                          );
-                        })}
-                      </div>
+                {showTypeRow && (
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+                    <span
+                      className="text-[10px] tracking-[0.16em] uppercase w-16 shrink-0"
+                      style={{ color: 'var(--wf-text-subtle)' }}
+                    >
+                      type
+                    </span>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 flex-1">
+                      {['all', ...availableDiningTypes].map((type) =>
+                        renderFilterChip(
+                          type === 'all' ? '全部' : type,
+                          selectedDiningType === type,
+                          () => setSelectedDiningType(type),
+                          `type-${type}`
+                        )
+                      )}
                     </div>
-                  </>
+                  </div>
                 )}
 
                 {activeFilterCount > 0 && (
@@ -517,7 +617,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                     <button
                       type="button"
                       onClick={handleClearFilters}
-                      className="text-[10px] tracking-[0.14em] uppercase underline underline-offset-4 hover:opacity-70 transition-opacity focus:outline-none"
+                      className="text-[10px] tracking-[0.14em] uppercase underline underline-offset-4 transition-all duration-200 hover:opacity-70 active:scale-95 focus:outline-none"
                       style={{ color: 'var(--wf-text-subtle)' }}
                     >
                       clear
@@ -530,7 +630,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
         </div>
 
         {filteredEntries.length === 0 ? (
-          <div className="py-24 text-center">
+          <div className="py-24 text-center wf-card-in">
             <p
               className="text-xs tracking-[0.26em] uppercase"
               style={{ color: 'var(--wf-text-subtle)' }}
@@ -539,13 +639,17 @@ export const GuidePage: React.FC<GuidePageProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-10 md:gap-x-8 md:gap-y-12 pt-2">
-            {filteredEntries.map(({ entry, distanceKm }) => {
+          <div
+            key={gridAnimationKey}
+            className="grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-10 md:gap-x-8 md:gap-y-12 pt-2"
+          >
+            {filteredEntries.map(({ entry, distanceKm }, index) => {
               const title = entry.name || entry.title || '';
               const rating = Number(entry.guideRating || entry.rating || 0);
               const coverRaw = entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
               const coverSrc = coverRaw ? getAssetUrl(coverRaw) : '';
-              const real = !isPlaceholderImage(coverSrc);
+              const real =
+                Boolean(coverSrc) && !isPlaceholderImage(coverSrc) && !failedUrls[coverSrc];
               const isLoaded = coverSrc ? !!loadedUrls[coverSrc] : false;
 
               return (
@@ -553,7 +657,8 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                   key={entry.id || title}
                   type="button"
                   onClick={() => onSelectEntry(entry)}
-                  className="text-left group focus:outline-none min-w-0"
+                  style={{ animationDelay: `${Math.min(index * 35, 245)}ms` }}
+                  className="wf-card-in text-left group focus:outline-none min-w-0 transition-transform duration-200 active:scale-[0.98]"
                 >
                   <div
                     className="relative w-full aspect-[4/3] overflow-hidden mb-2 select-none"
@@ -565,6 +670,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                         alt={title}
                         draggable={false}
                         onLoad={() => markLoaded(coverSrc)}
+                        onError={() => markFailed(coverSrc)}
                         onContextMenu={(e) => e.preventDefault()}
                         onDragStart={(e) => e.preventDefault()}
                         className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.03] select-none ${

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { WORK_PROJECTS, WorkCategory, WorkProject } from '../data/works';
 import WorksSphere from '../components/WorksSphere';
@@ -140,8 +140,45 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   const nextTimerRef = useRef<number | null>(null);
   const lastResetTokenRef = useRef(resetToken);
 
+  const catRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [catIndicator, setCatIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const viewRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [viewIndicator, setViewIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
   const isControlled = selectedProjectId !== undefined;
   const activeProjectId = isControlled ? selectedProjectId : localSelectedId;
+  const effectiveViewMode = searchQuery.trim().length > 0 ? 'index' : viewMode;
+
+  useLayoutEffect(() => {
+    const updateCat = () => {
+      const btn = catRefs.current[activeCategory];
+      if (!btn) return;
+      setCatIndicator({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+    };
+    updateCat();
+    window.addEventListener('resize', updateCat);
+    return () => window.removeEventListener('resize', updateCat);
+  }, [activeCategory]);
+
+  useLayoutEffect(() => {
+    const updateView = () => {
+      const btn = viewRefs.current[effectiveViewMode];
+      if (!btn) return;
+      setViewIndicator({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+    };
+    updateView();
+    window.addEventListener('resize', updateView);
+    return () => window.removeEventListener('resize', updateView);
+  }, [effectiveViewMode]);
 
   const selectedProject = useMemo(() => {
     if (!activeProjectId) return null;
@@ -411,7 +448,6 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     return differentCat || unvisited[0];
   }, [selectedProject, visitedIds]);
 
-  const effectiveViewMode = searchQuery.trim().length > 0 ? 'index' : viewMode;
   const selectedCoverSrc = selectedProject ? getAssetUrl(getProjectCover(selectedProject)) : '';
   const hasRealCover = selectedProject ? !isMissingImage(selectedCoverSrc) : false;
   const selectedEmbedUrl = selectedProject ? getYouTubeEmbedUrl(selectedProject.videoUrl) : null;
@@ -426,6 +462,8 @@ export const WorksPage: React.FC<WorksPageProps> = ({
       : embedAspect === 'video'
         ? 'w-full aspect-video'
         : 'w-full h-[68dvh] min-h-[440px] max-h-[680px]';
+
+  const gridAnimationKey = `${effectiveViewMode}|${activeCategory}|${searchQuery.trim()}`;
 
   const projectModal =
     selectedProject &&
@@ -456,7 +494,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               <button
                 type="button"
                 onClick={handleCloseProject}
-                className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity"
+                className="text-xs tracking-[0.14em] uppercase hover:opacity-65 focus:outline-none"
                 style={{ color: 'var(--wf-text)' }}
               >
                 ← back
@@ -465,7 +503,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                 type="button"
                 onClick={handleCloseProject}
                 aria-label="Close project"
-                className="text-xl leading-none px-1 py-1 hover:opacity-65 transition-opacity"
+                className="text-xl leading-none px-1 py-1 hover:opacity-65 focus:outline-none"
                 style={{ color: 'var(--wf-text)' }}
               >
                 ×
@@ -492,7 +530,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                   type="button"
                   onClick={() => handleShare(selectedProject)}
                   aria-label="Share project"
-                  className="shrink-0 p-1 -mr-1 hover:opacity-65 transition-opacity"
+                  className="shrink-0 p-1 -mr-1 hover:opacity-65 focus:outline-none"
                   style={{ color: 'var(--wf-text)' }}
                 >
                   <svg
@@ -572,41 +610,56 @@ export const WorksPage: React.FC<WorksPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewMode('image')}
-                    className="text-xs tracking-[0.14em] uppercase whitespace-nowrap shrink-0 hover:opacity-70"
+                    className="text-xs tracking-[0.14em] uppercase whitespace-nowrap shrink-0 hover:opacity-70 focus:outline-none"
                     style={{
                       color: previewMode === 'image' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                      textDecoration: previewMode === 'image' ? 'underline' : 'none',
-                      textUnderlineOffset: '8px',
                     }}
                   >
                     preview
+                    <span
+                      className="block h-px w-full mt-1 origin-left transition-transform duration-300 ease-out"
+                      style={{
+                        backgroundColor: 'var(--wf-text)',
+                        transform: previewMode === 'image' ? 'scaleX(1)' : 'scaleX(0)',
+                      }}
+                    />
                   </button>
                   {hasLiveTab && (
                     <button
                       type="button"
                       onClick={() => setPreviewMode('live')}
-                      className="text-xs tracking-[0.14em] uppercase whitespace-nowrap shrink-0 hover:opacity-70"
+                      className="text-xs tracking-[0.14em] uppercase whitespace-nowrap shrink-0 hover:opacity-70 focus:outline-none"
                       style={{
                         color: previewMode === 'live' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                        textDecoration: previewMode === 'live' ? 'underline' : 'none',
-                        textUnderlineOffset: '8px',
                       }}
                     >
                       live
+                      <span
+                        className="block h-px w-full mt-1 origin-left transition-transform duration-300 ease-out"
+                        style={{
+                          backgroundColor: 'var(--wf-text)',
+                          transform: previewMode === 'live' ? 'scaleX(1)' : 'scaleX(0)',
+                        }}
+                      />
                     </button>
                   )}
                   {hasVideoTab && (
                     <button
                       type="button"
                       onClick={() => setPreviewMode('video')}
-                      className="text-xs tracking-[0.14em] uppercase whitespace-nowrap shrink-0 hover:opacity-70"
+                      className="text-xs tracking-[0.14em] uppercase whitespace-nowrap shrink-0 hover:opacity-70 focus:outline-none"
                       style={{
                         color: previewMode === 'video' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                        textDecoration: previewMode === 'video' ? 'underline' : 'none',
-                        textUnderlineOffset: '8px',
                       }}
                     >
                       video
+                      <span
+                        className="block h-px w-full mt-1 origin-left transition-transform duration-300 ease-out"
+                        style={{
+                          backgroundColor: 'var(--wf-text)',
+                          transform: previewMode === 'video' ? 'scaleX(1)' : 'scaleX(0)',
+                        }}
+                      />
                     </button>
                   )}
                 </div>
@@ -644,7 +697,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               </div>
             )}
 
-            <div className="mt-6">
+            <div key={previewMode} className="mt-6 wf-card-in">
               {previewMode === 'video' ? (
                 selectedEmbedUrl ? (
                   <div
@@ -841,7 +894,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
           type="button"
           onClick={closeLightbox}
           aria-label="Close image preview"
-          className="fixed top-[calc(1rem+env(safe-area-inset-top,0px))] right-5 text-white/80 hover:text-white text-2xl leading-none px-2 py-1"
+          className="fixed top-[calc(1rem+env(safe-area-inset-top,0px))] right-5 text-white/80 hover:text-white text-2xl leading-none px-2 py-1 focus:outline-none"
         >
           ×
         </button>
@@ -875,50 +928,102 @@ export const WorksPage: React.FC<WorksPageProps> = ({
           <h1 className="font-serif text-3xl sm:text-4xl tracking-tight shrink-0" style={{ color: 'var(--wf-text)' }}>
             works
           </h1>
-          <div className="flex items-center gap-3 sm:gap-4 flex-nowrap text-[11px] tracking-[0.14em] uppercase shrink-0">
+          <div className="relative flex items-center gap-3.5 flex-nowrap shrink-0 pb-1.5">
             <button
+              ref={(el) => {
+                viewRefs.current.space = el;
+              }}
               type="button"
               onClick={() => setViewMode('space')}
-              className="whitespace-nowrap hover:opacity-70"
+              aria-label="Space view"
+              title="space"
+              className="p-0.5 flex items-center justify-center hover:opacity-70 focus:outline-none"
               style={{
                 color: effectiveViewMode === 'space' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                textDecoration: effectiveViewMode === 'space' ? 'underline' : 'none',
-                textUnderlineOffset: '6px',
               }}
             >
-              space
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-[18px] h-[18px]"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="4.2" ry="9" />
+                <path d="M3 12h18" />
+              </svg>
             </button>
             <button
+              ref={(el) => {
+                viewRefs.current.index = el;
+              }}
               type="button"
               onClick={() => setViewMode('index')}
-              className="whitespace-nowrap hover:opacity-70"
+              aria-label="Index view"
+              title="index"
+              className="p-0.5 flex items-center justify-center hover:opacity-70 focus:outline-none"
               style={{
                 color: effectiveViewMode === 'index' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                textDecoration: effectiveViewMode === 'index' ? 'underline' : 'none',
-                textUnderlineOffset: '6px',
               }}
             >
-              index
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-[18px] h-[18px]"
+              >
+                <rect x="3.5" y="3.5" width="7" height="7" rx="1" />
+                <rect x="13.5" y="3.5" width="7" height="7" rx="1" />
+                <rect x="3.5" y="13.5" width="7" height="7" rx="1" />
+                <rect x="13.5" y="13.5" width="7" height="7" rx="1" />
+              </svg>
             </button>
+            {viewIndicator.ready && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 h-px transition-all duration-300 ease-out"
+                style={{
+                  left: viewIndicator.left,
+                  width: viewIndicator.width,
+                  backgroundColor: 'var(--wf-text)',
+                }}
+              />
+            )}
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-2 sm:justify-start sm:gap-5 pb-1">
+        <div className="relative mt-5 flex items-center justify-between gap-2 sm:justify-start sm:gap-5 pb-1.5">
           {CATEGORIES.map((cat) => (
             <button
               key={cat.key}
+              ref={(el) => {
+                catRefs.current[cat.key] = el;
+              }}
               type="button"
               onClick={() => setActiveCategory(cat.key)}
-              className="text-[10px] sm:text-[11px] tracking-[0.06em] sm:tracking-[0.16em] uppercase whitespace-nowrap shrink-0 py-1"
+              className="text-[10px] sm:text-[11px] tracking-[0.06em] sm:tracking-[0.16em] uppercase whitespace-nowrap shrink-0 py-1 hover:opacity-75 focus:outline-none"
               style={{
                 color: activeCategory === cat.key ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                textDecoration: activeCategory === cat.key ? 'underline' : 'none',
-                textUnderlineOffset: '7px',
               }}
             >
               {cat.label}
             </button>
           ))}
+          {catIndicator.ready && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 h-px transition-all duration-300 ease-out"
+              style={{
+                left: catIndicator.left,
+                width: catIndicator.width,
+                backgroundColor: 'var(--wf-text)',
+              }}
+            />
+          )}
         </div>
 
         <div className="relative mt-4 border-b" style={{ borderColor: 'var(--wf-border)' }}>
@@ -941,7 +1046,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm"
+              className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm hover:opacity-70 focus:outline-none"
               style={{ color: 'var(--wf-text-subtle)' }}
             >
               ×
@@ -952,22 +1057,28 @@ export const WorksPage: React.FC<WorksPageProps> = ({
         <div className="mt-6">
           {effectiveViewMode === 'space' ? (
             sphereItems.length > 0 ? (
-              <WorksSphere items={sphereItems} />
+              <div key={gridAnimationKey} className="wf-card-in">
+                <WorksSphere items={sphereItems} />
+              </div>
             ) : (
-              <div className="py-24 text-center">
+              <div key={gridAnimationKey} className="wf-card-in py-24 text-center">
                 <p className="text-xs tracking-[0.26em] uppercase" style={{ color: 'var(--wf-text-subtle)' }}>
                   COMING SOON
                 </p>
               </div>
             )
           ) : indexItems.length > 0 ? (
-            <div className="grid grid-cols-3 gap-x-3 sm:gap-x-6 gap-y-6 sm:gap-y-10 pt-2">
-              {indexItems.map((item) => (
+            <div
+              key={gridAnimationKey}
+              className="grid grid-cols-3 gap-x-3 sm:gap-x-6 gap-y-6 sm:gap-y-10 pt-2"
+            >
+              {indexItems.map((item, idx) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={item.onClick}
-                  className="group flex flex-col items-center text-center focus:outline-none"
+                  style={{ animationDelay: `${Math.min(idx * 35, 245)}ms` }}
+                  className="wf-card-in group flex flex-col items-center text-center focus:outline-none"
                 >
                   <div
                     className={`w-full h-24 sm:h-40 md:h-44 overflow-hidden flex items-center justify-center ${
@@ -1006,7 +1117,7 @@ export const WorksPage: React.FC<WorksPageProps> = ({
               ))}
             </div>
           ) : (
-            <div className="py-24 text-center">
+            <div key={gridAnimationKey} className="wf-card-in py-24 text-center">
               <p className="text-xs tracking-[0.26em] uppercase" style={{ color: 'var(--wf-text-subtle)' }}>
                 COMING SOON
               </p>

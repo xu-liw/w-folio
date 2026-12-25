@@ -27,47 +27,19 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   renderContentBlocks,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxVisible, setLightboxVisible] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState(0);
 
-  useEffect(() => {
-    if (!viewingEntry) {
-      setVisible(false);
-      return;
-    }
-    setActiveIndex(0);
-    setLightboxOpen(false);
-    setLightboxVisible(false);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const raf = requestAnimationFrame(() => {
-      setVisible(true);
-      scrollRef.current?.scrollTo({ top: 0 });
-    });
-
-    return () => {
-      cancelAnimationFrame(raf);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [viewingEntry]);
-
-  useEffect(() => {
-    if (!viewingEntry) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (lightboxOpen) {
-          closeLightbox();
-        } else {
-          handleClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [viewingEntry, lightboxOpen]);
+  const pointerStartX = useRef<number | null>(null);
+  const pointerIdRef = useRef<number | null>(null);
+  const didDragRef = useRef(false);
+  const lightboxTouchStartX = useRef<number | null>(null);
 
   const gallery = useMemo(() => {
     if (!viewingEntry) return [] as string[];
@@ -90,7 +62,12 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       }
     };
 
-    pushIfValid(viewingEntry.coverImage || viewingEntry.photoUrl || viewingEntry.cover || viewingEntry.image);
+    pushIfValid(
+      viewingEntry.coverImage ||
+        viewingEntry.photoUrl ||
+        viewingEntry.cover ||
+        viewingEntry.image
+    );
     const list =
       viewingEntry.gallery ||
       viewingEntry.images ||
@@ -103,9 +80,58 @@ export const EntryModal: React.FC<EntryModalProps> = ({
     return candidates.filter((src) => !isPlaceholderImage(src));
   }, [viewingEntry, getAssetUrl]);
 
+  const hasMultiple = gallery.length > 1;
+
+  useEffect(() => {
+    if (!viewingEntry) {
+      setVisible(false);
+      return;
+    }
+    setActiveIndex(0);
+    setDragOffset(0);
+    setIsDragging(false);
+    setLightboxOpen(false);
+    setLightboxVisible(false);
+    setCopied(false);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const raf = requestAnimationFrame(() => {
+      setVisible(true);
+      scrollRef.current?.scrollTo({ top: 0 });
+    });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [viewingEntry]);
+
+  useEffect(() => {
+    if (!viewingEntry) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (lightboxOpen) {
+          closeLightbox();
+        } else {
+          handleClose();
+        }
+      } else if (hasMultiple && e.key === 'ArrowLeft') {
+        setActiveIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+      } else if (hasMultiple && e.key === 'ArrowRight') {
+        setActiveIndex((prev) => (prev + 1) % gallery.length);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewingEntry, lightboxOpen, hasMultiple, gallery.length]);
+
   if (!viewingEntry) return null;
 
   const openLightbox = () => {
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
+    }
     setLightboxOpen(true);
     requestAnimationFrame(() => setLightboxVisible(true));
   };
@@ -143,12 +169,13 @@ export const EntryModal: React.FC<EntryModalProps> = ({
 
     try {
       await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
     } catch {
     }
   };
 
   const currentImage = gallery[activeIndex] || gallery[0] || '';
-  const hasMultiple = gallery.length > 1;
 
   const goPrev = () => {
     setActiveIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
@@ -158,17 +185,67 @@ export const EntryModal: React.FC<EntryModalProps> = ({
     setActiveIndex((prev) => (prev + 1) % gallery.length);
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0]?.clientX ?? null;
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!hasMultiple) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    pointerStartX.current = e.clientX;
+    pointerIdRef.current = e.pointerId;
+    didDragRef.current = false;
+    setIsDragging(true);
+    setDragOffset(0);
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!hasMultiple || touchStartX.current === null) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-    const delta = endX - touchStartX.current;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || pointerStartX.current === null || e.pointerId !== pointerIdRef.current) {
+      return;
+    }
+    const delta = e.clientX - pointerStartX.current;
+    if (Math.abs(delta) > 6) {
+      didDragRef.current = true;
+    }
+
+    let adjusted = delta;
+    if ((activeIndex === 0 && delta > 0) || (activeIndex === gallery.length - 1 && delta < 0)) {
+      adjusted = delta * 0.3;
+    }
+    setDragOffset(adjusted);
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || e.pointerId !== pointerIdRef.current) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const width = carouselRef.current?.clientWidth || 300;
+    const threshold = Math.min(80, width * 0.18);
+
+    if (dragOffset < -threshold && activeIndex < gallery.length - 1) {
+      setActiveIndex((prev) => prev + 1);
+    } else if (dragOffset > threshold && activeIndex > 0) {
+      setActiveIndex((prev) => prev - 1);
+    }
+
+    setIsDragging(false);
+    setDragOffset(0);
+    pointerStartX.current = null;
+    pointerIdRef.current = null;
+  };
+
+  const handleLightboxTouchStart = (e: React.TouchEvent) => {
+    lightboxTouchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleLightboxTouchEnd = (e: React.TouchEvent) => {
+    if (!hasMultiple || lightboxTouchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? lightboxTouchStartX.current;
+    const delta = endX - lightboxTouchStartX.current;
     if (delta > 48) goPrev();
     if (delta < -48) goNext();
-    touchStartX.current = null;
+    lightboxTouchStartX.current = null;
   };
 
   const title = viewingEntry.name || viewingEntry.title || '';
@@ -177,7 +254,12 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const city = viewingEntry.city || '';
   const category = viewingEntry.category || viewingEntry.type || '';
   const address = viewingEntry.address || '';
-  const mapUrl = viewingEntry.mapUrl || viewingEntry.mapLink || viewingEntry.googleMapsUrl || viewingEntry.mapsUrl || '';
+  const mapUrl =
+    viewingEntry.mapUrl ||
+    viewingEntry.mapLink ||
+    viewingEntry.googleMapsUrl ||
+    viewingEntry.mapsUrl ||
+    '';
   const date = viewingEntry.date || viewingEntry.visitedDate || '';
   const review = viewingEntry.review || viewingEntry.description || viewingEntry.summary || '';
   const blocks = viewingEntry.contentBlocks || viewingEntry.guideReview || viewingEntry.content;
@@ -214,8 +296,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             <button
               type="button"
               onClick={handleShare}
-              aria-label="Share entry"
-              className="inline-flex items-center hover:opacity-65 transition-opacity focus:outline-none"
+              aria-label="Share"
+              className="p-1.5 -mr-1.5 hover:opacity-65 transition-opacity focus:outline-none flex items-center justify-center"
               style={{ color: 'var(--wf-text)' }}
             >
               <svg
@@ -268,64 +350,117 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           {currentImage ? (
             <div className="mb-8">
               <div
-                className="relative w-full aspect-[4/3] overflow-hidden cursor-zoom-in select-none"
+                ref={carouselRef}
+                className={`relative w-full aspect-[4/3] overflow-hidden select-none touch-pan-y ${
+                  hasMultiple
+                    ? isDragging
+                      ? 'cursor-grabbing'
+                      : 'cursor-grab'
+                    : 'cursor-zoom-in'
+                }`}
                 style={{ backgroundColor: 'var(--wf-surface)' }}
                 onClick={openLightbox}
-                onTouchStart={handleTouchStart}
-                onTouchEnd={handleTouchEnd}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={finishDrag}
+                onPointerCancel={finishDrag}
               >
-                <img
-                  src={currentImage}
-                  alt={title}
-                  draggable={false}
-                  onContextMenu={(e) => e.preventDefault()}
-                  onDragStart={(e) => e.preventDefault()}
-                  className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.02] select-none"
-                />
+                <div
+                  className={`flex h-full ${
+                    isDragging ? '' : 'transition-transform duration-300 ease-out'
+                  }`}
+                  style={{
+                    transform: `translate3d(calc(-${activeIndex * 100}% + ${dragOffset}px), 0, 0)`,
+                  }}
+                >
+                  {gallery.map((imgSrc, idx) => (
+                    <img
+                      key={`${imgSrc}-${idx}`}
+                      src={imgSrc}
+                      alt={`${title} ${idx + 1}`}
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onDragStart={(e) => e.preventDefault()}
+                      className="w-full h-full object-cover shrink-0 select-none pointer-events-none"
+                    />
+                  ))}
+                </div>
+
+                {hasMultiple && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        goPrev();
+                      }}
+                      aria-label="Previous photo"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 p-0 m-0 border-0 rounded-full bg-black/45 backdrop-blur-sm text-white hover:bg-black/65 transition-colors focus:outline-none"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="absolute inset-0 m-auto w-4 h-4 block pointer-events-none"
+                      >
+                        <path d="M14.5 18L8.5 12L14.5 6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        goNext();
+                      }}
+                      aria-label="Next photo"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 p-0 m-0 border-0 rounded-full bg-black/45 backdrop-blur-sm text-white hover:bg-black/65 transition-colors focus:outline-none"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="absolute inset-0 m-auto w-4 h-4 block pointer-events-none"
+                      >
+                        <path d="M9.5 18L15.5 12L9.5 6" />
+                      </svg>
+                    </button>
+                  </>
+                )}
               </div>
 
               {hasMultiple && (
-                <div className="mt-3 flex items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={goPrev}
-                    className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity px-1 py-1"
-                    style={{ color: 'var(--wf-text)' }}
-                  >
-                    ← prev
-                  </button>
-                  <div className="flex items-center gap-2 overflow-x-auto py-1">
-                    {gallery.map((imgSrc, idx) => (
+                <div
+                  className="mt-3 flex items-center justify-center gap-1.5"
+                  role="tablist"
+                  aria-label="Photo slides"
+                >
+                  {gallery.map((_, idx) => {
+                    const isActive = idx === activeIndex;
+                    return (
                       <button
-                        key={imgSrc}
+                        key={idx}
                         type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={`Photo ${idx + 1} of ${gallery.length}`}
                         onClick={() => setActiveIndex(idx)}
-                        aria-label={`Photo ${idx + 1}`}
-                        className="w-10 h-8 overflow-hidden shrink-0 border transition-all"
+                        className="h-1.5 p-0 m-0 border-0 rounded-full transition-all duration-300 focus:outline-none"
                         style={{
-                          borderColor: idx === activeIndex ? 'var(--wf-text)' : 'transparent',
-                          opacity: idx === activeIndex ? 1 : 0.45,
+                          width: isActive ? '16px' : '6px',
+                          backgroundColor: isActive
+                            ? 'var(--wf-text)'
+                            : 'var(--wf-text-subtle)',
+                          opacity: isActive ? 0.9 : 0.35,
                         }}
-                      >
-                        <img
-                          src={imgSrc}
-                          alt=""
-                          draggable={false}
-                          onContextMenu={(e) => e.preventDefault()}
-                          onDragStart={(e) => e.preventDefault()}
-                          className="w-full h-full object-cover select-none"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    className="text-xs tracking-[0.14em] uppercase hover:opacity-65 transition-opacity px-1 py-1"
-                    style={{ color: 'var(--wf-text)' }}
-                  >
-                    next →
-                  </button>
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -408,8 +543,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           }`}
           style={{ backgroundColor: 'rgba(0, 0, 24, 0.72)' }}
           onClick={closeLightbox}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
+          onTouchStart={handleLightboxTouchStart}
+          onTouchEnd={handleLightboxTouchEnd}
         >
           <button
             type="button"
@@ -431,10 +566,20 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   e.stopPropagation();
                   goPrev();
                 }}
-                className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-[112] text-white/85 hover:text-white text-2xl px-3 py-4"
+                className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-[112] w-10 h-10 p-0 m-0 border-0 rounded-full text-white/85 hover:text-white"
                 aria-label="Previous image"
               >
-                ‹
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="absolute inset-0 m-auto w-6 h-6 block pointer-events-none"
+                >
+                  <path d="M14.5 18L8.5 12L14.5 6" />
+                </svg>
               </button>
               <button
                 type="button"
@@ -442,10 +587,20 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   e.stopPropagation();
                   goNext();
                 }}
-                className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-[112] text-white/85 hover:text-white text-2xl px-3 py-4"
+                className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-[112] w-10 h-10 p-0 m-0 border-0 rounded-full text-white/85 hover:text-white"
                 aria-label="Next image"
               >
-                ›
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="absolute inset-0 m-auto w-6 h-6 block pointer-events-none"
+                >
+                  <path d="M9.5 18L15.5 12L9.5 6" />
+                </svg>
               </button>
             </>
           )}

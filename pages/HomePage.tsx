@@ -445,16 +445,16 @@ export const HomePage: React.FC<HomePageProps> = ({
       });
     });
 
-    return shuffleArray(pool).slice(0, 10);
+    return shuffleArray(pool).slice(0, 15);
   }, [realGuideEntries, getAssetUrl, loadedUrls, brokenUrls, onOpenProject, onSelectEntry]);
 
   const worksMarquee = useMemo(
-    () => buildMarqueeTrack(realWorkItems, 12),
+    () => buildMarqueeTrack(shuffleArray(realWorkItems), 12),
     [realWorkItems]
   );
 
   const guideMarquee = useMemo(
-    () => buildMarqueeTrack(realGuideEntries, 12),
+    () => buildMarqueeTrack(shuffleArray(realGuideEntries), 12),
     [realGuideEntries]
   );
 
@@ -507,7 +507,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       style={{ backgroundColor: 'var(--wf-bg)' }}
     >
       <section className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 md:pt-12 pb-8 flex flex-col justify-start md:min-h-[calc(100dvh-3.5rem)] md:flex-row md:items-center md:justify-between gap-6 md:gap-12">
-        <div className="w-full md:w-[380px] lg:w-[420px] shrink-0 mx-auto md:mx-0">
+        <div className="wf-card-in w-full md:w-[380px] lg:w-[420px] shrink-0 mx-auto md:mx-0">
           <h1
             className="hidden md:block font-serif text-5xl lg:text-6xl tracking-tight mb-7"
             style={{ color: 'var(--wf-text)' }}
@@ -519,26 +519,38 @@ export const HomePage: React.FC<HomePageProps> = ({
             aria-label="Primary sections"
             className="w-full grid grid-cols-4 md:flex md:items-center md:gap-7 gap-2 text-center md:text-left mb-5"
           >
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => onNavigate(item.key)}
-                className="text-xs tracking-[0.14em] uppercase py-1 transition-colors focus:outline-none"
-                style={{
-                  color: item.key === 'home' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
-                  textDecoration: item.key === 'home' ? 'underline' : 'none',
-                  textUnderlineOffset: '8px',
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const active = item.key === 'home';
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => onNavigate(item.key)}
+                  className="text-xs tracking-[0.14em] uppercase py-1.5 hover:opacity-75 focus:outline-none"
+                  style={{
+                    color: active ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+                  }}
+                >
+                  <span className="inline-block">
+                    {item.label}
+                    <span
+                      className="block h-px w-full mt-1 origin-left transition-transform duration-300 ease-out"
+                      style={{
+                        backgroundColor: 'var(--wf-text)',
+                        transform: active ? 'scaleX(1)' : 'scaleX(0)',
+                      }}
+                    />
+                  </span>
+                </button>
+              );
+            })}
           </nav>
 
           <div
-            className="hidden md:block relative border-b transition-colors"
-            style={{ borderColor: 'var(--wf-border)' }}
+            className="hidden md:block relative border-b transition-colors duration-200"
+            style={{
+              borderColor: searchFocused ? 'var(--wf-border-strong)' : 'var(--wf-border)',
+            }}
           >
             <span
               className="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none flex items-center"
@@ -590,7 +602,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm"
+                className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm hover:opacity-70"
                 style={{ color: 'var(--wf-text-subtle)' }}
               >
                 ×
@@ -601,7 +613,10 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         <div className="flex-1 w-full flex flex-col justify-center">
           {isSearching ? (
-            <div className="max-w-xl w-full mx-auto md:ml-auto md:mr-0 py-4 space-y-8">
+            <div
+              key={searchQuery.trim()}
+              className="wf-card-in max-w-xl w-full mx-auto md:ml-auto md:mr-0 py-4 space-y-8"
+            >
               {searchResults.works.length === 0 && searchResults.guide.length === 0 ? (
                 <p
                   className="text-center text-xs tracking-[0.24em] uppercase py-12"
@@ -623,13 +638,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                         className="divide-y"
                         style={{ borderColor: 'var(--wf-border)' }}
                       >
-                        {searchResults.works.map((project) => (
+                        {searchResults.works.map((project, idx) => (
                           <button
                             key={project.id}
                             type="button"
                             onClick={() => onOpenProject(project.id)}
-                            className="w-full py-3 flex items-center justify-between gap-4 text-left hover:opacity-70 transition-opacity"
-                            style={{ borderColor: 'var(--wf-border)' }}
+                            style={{
+                              borderColor: 'var(--wf-border)',
+                              animationDelay: `${Math.min(idx * 30, 210)}ms`,
+                            }}
+                            className="wf-card-in w-full py-3 flex items-center justify-between gap-4 text-left hover:opacity-70 focus:outline-none"
                           >
                             <div className="min-w-0">
                               <p
@@ -676,8 +694,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                             key={entry.id || idx}
                             type="button"
                             onClick={() => onSelectEntry(entry)}
-                            className="w-full py-3 flex items-center justify-between gap-4 text-left hover:opacity-70 transition-opacity"
-                            style={{ borderColor: 'var(--wf-border)' }}
+                            style={{
+                              borderColor: 'var(--wf-border)',
+                              animationDelay: `${Math.min(idx * 30, 210)}ms`,
+                            }}
+                            className="wf-card-in w-full py-3 flex items-center justify-between gap-4 text-left hover:opacity-70 focus:outline-none"
                           >
                             <span
                               className="font-serif text-sm truncate"
@@ -700,9 +721,11 @@ export const HomePage: React.FC<HomePageProps> = ({
               )}
             </div>
           ) : sphereItems.length > 0 ? (
-            <WorksSphere items={sphereItems} size="hero" />
+            <div className="wf-card-in">
+              <WorksSphere items={sphereItems} size="hero" />
+            </div>
           ) : (
-            <div className="py-20 text-center">
+            <div className="wf-card-in py-20 text-center">
               <p
                 className="text-xs tracking-[0.26em] uppercase"
                 style={{ color: 'var(--wf-text-subtle)' }}
@@ -715,7 +738,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {!isSearching && (
-        <div className="pt-8 pb-16 space-y-16 sm:space-y-20">
+        <div className="wf-card-in pt-8 pb-16 space-y-16 sm:space-y-20">
           {worksMarquee.length > 0 && (
             <section className="space-y-5">
               <div className="max-w-6xl mx-auto px-5 sm:px-8 flex items-baseline justify-between">
@@ -728,7 +751,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('works')}
-                  className="text-xs tracking-[0.16em] uppercase hover:opacity-70 transition-opacity"
+                  className="text-xs tracking-[0.16em] uppercase hover:opacity-70 focus:outline-none"
                   style={{ color: 'var(--wf-text-muted)' }}
                 >
                   more →
@@ -761,7 +784,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('guide')}
-                  className="text-xs tracking-[0.16em] uppercase hover:opacity-70 transition-opacity"
+                  className="text-xs tracking-[0.16em] uppercase hover:opacity-70 focus:outline-none"
                   style={{ color: 'var(--wf-text-muted)' }}
                 >
                   more →
@@ -795,7 +818,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="YouTube"
-          className="hover:opacity-65 transition-opacity"
+          className="hover:opacity-65"
           style={{ color: 'var(--wf-text)' }}
         >
           <svg
@@ -813,7 +836,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Instagram"
-          className="hover:opacity-65 transition-opacity"
+          className="hover:opacity-65"
           style={{ color: 'var(--wf-text)' }}
         >
           <svg
@@ -831,7 +854,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Google Maps"
-          className="hover:opacity-65 transition-opacity"
+          className="hover:opacity-65"
           style={{ color: 'var(--wf-text)' }}
         >
           <svg
@@ -858,7 +881,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <a
           href="mailto:willy2005109@gmail.com"
           aria-label="Email"
-          className="hover:opacity-65 transition-opacity"
+          className="hover:opacity-65"
           style={{ color: 'var(--wf-text)' }}
         >
           <svg
@@ -915,7 +938,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 px-2 py-1 text-sm hover:opacity-70"
                   style={{ color: 'var(--wf-text-subtle)' }}
                 >
                   ×

@@ -48,6 +48,8 @@ const SPHERE_RADIUS = {
   },
 };
 
+const RAD_TO_DEG = 180 / Math.PI;
+
 const generatePoints = (count: number): SpherePoint[] => {
   if (count <= 0) return [];
   const points: SpherePoint[] = [];
@@ -269,14 +271,23 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
         const el = itemRefs.current[i];
         if (!el) continue;
 
-        const depth = (iz + 1) / 2;
-        const scale = 0.68 + depth * 0.44;
-        const opacity = (0.34 + depth * 0.66) * Math.min(1, easedIntro * 1.15);
+        const len = Math.hypot(ix, iy, iz) || 1;
+        const nx = ix / len;
+        const ny = iy / len;
+        const nz = iz / len;
+
+        const rotY = Math.atan2(nx, nz) * RAD_TO_DEG;
+        const rotX = -Math.atan2(ny, Math.hypot(nx, nz)) * RAD_TO_DEG;
+
+        const depth = (nz + 1) / 2;
+        const scale = 0.86 + depth * 0.2;
+        const opacity = (0.28 + depth * 0.72) * Math.min(1, easedIntro * 1.15);
         const zIndex = Math.round(depth * 100);
         const tx = ix * r;
         const ty = iy * r;
+        const tz = iz * r * 0.55;
 
-        el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+        el.style.transform = `translate3d(-50%, -50%, 0) perspective(900px) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, ${tz.toFixed(2)}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
         el.style.opacity = opacity.toFixed(3);
         el.style.zIndex = String(zIndex);
       }
@@ -375,6 +386,19 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
         .wf-caption-rise {
           animation: wfCaptionRise 220ms ease-out both;
         }
+        @keyframes wfShadowBreathe {
+          0%, 100% { transform: scaleX(1); opacity: 0.72; }
+          50% { transform: scaleX(0.92); opacity: 0.54; }
+        }
+        .wf-sphere-shadow {
+          background: radial-gradient(ellipse at center, rgba(0, 0, 83, 0.40) 0%, rgba(0, 0, 83, 0.05) 45%, transparent 74%);
+          filter: blur(8px);
+          animation: wfShadowBreathe 5.5s ease-in-out infinite;
+        }
+        [data-theme='dark'] .wf-sphere-shadow {
+          background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.2) 48%, transparent 74%);
+          filter: blur(10px);
+        }
       `}</style>
 
       <div
@@ -434,6 +458,11 @@ export const WorksSphere: React.FC<WorksSphereProps> = ({
           );
         })}
       </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none mx-auto -mt-2 mb-1 h-4 w-40 sm:w-52 md:w-60 rounded-full wf-sphere-shadow"
+      />
 
       <div className="min-h-[44px] mt-1 sm:mt-2 pb-[env(safe-area-inset-bottom)] flex flex-col items-center justify-center text-center px-4">
         {activeCaption ? (

@@ -138,11 +138,15 @@ interface RevealSectionProps {
   onOpenProject?: (projectId: string) => void;
 }
 
+const RAIL_TOP = 11;
+const RAIL_BOTTOM = 11;
+
 const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenProject }) => {
   const sectionRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const progressLineRef = useRef<HTMLSpanElement>(null);
+  const movingDotRef = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
-  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -161,31 +165,39 @@ const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenPr
   }, []);
 
   useEffect(() => {
-    let ticking = false;
-    const updateProgress = () => {
+    let rafId = 0;
+
+    const updateRail = () => {
+      rafId = 0;
       const rail = railRef.current;
       if (!rail) return;
       const rect = rail.getBoundingClientRect();
-      const viewAnchor = window.innerHeight * 0.6;
-      const raw = (viewAnchor - rect.top) / Math.max(rect.height, 1);
-      setProgress(Math.max(0, Math.min(1, raw)));
+      const trackLength = Math.max(rect.height - RAIL_TOP - RAIL_BOTTOM, 1);
+      const anchor = window.innerHeight * 0.6;
+      const raw = (anchor - (rect.top + RAIL_TOP)) / trackLength;
+      const progress = Math.max(0, Math.min(1, raw));
+
+      if (progressLineRef.current) {
+        progressLineRef.current.style.transform = `translateX(-50%) scaleY(${progress})`;
+      }
+      if (movingDotRef.current) {
+        const y = RAIL_TOP + trackLength * progress;
+        movingDotRef.current.style.transform = `translate3d(-50%, ${y}px, 0) translateY(-50%)`;
+      }
     };
 
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        updateProgress();
-        ticking = false;
-      });
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(updateRail);
     };
 
-    updateProgress();
-    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    updateRail();
+    document.addEventListener('scroll', scheduleUpdate, { passive: true, capture: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
     return () => {
-      document.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onScroll);
+      document.removeEventListener('scroll', scheduleUpdate, true);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 
@@ -209,27 +221,32 @@ const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenPr
         />
       </div>
 
-      <div ref={railRef} className="relative pl-6 sm:pl-7 space-y-8 sm:space-y-9">
+      <div ref={railRef} className="relative pl-7 space-y-8 sm:space-y-9">
         <span
           aria-hidden="true"
-          className="absolute left-[4px] -translate-x-1/2 top-[11px] bottom-[11px] w-px"
-          style={{ backgroundColor: 'var(--wf-border)' }}
-        />
-        <span
-          aria-hidden="true"
-          className="absolute left-[4px] -translate-x-1/2 top-[11px] w-px origin-top transition-transform duration-150 ease-out"
+          className="absolute left-[4px] top-[11px] bottom-[11px] w-px pointer-events-none"
           style={{
-            height: 'calc(100% - 22px)',
-            backgroundColor: 'var(--wf-text)',
-            opacity: 0.4,
-            transform: `scaleY(${progress})`,
+            transform: 'translateX(-50%)',
+            backgroundColor: 'var(--wf-border)',
           }}
         />
         <span
+          ref={progressLineRef}
           aria-hidden="true"
-          className="absolute left-[4px] -translate-x-1/2 -translate-y-1/2 w-[8px] h-[8px] rounded-full pointer-events-none transition-[top] duration-150 ease-out z-10"
+          className="absolute left-[4px] top-[11px] w-px origin-top will-change-transform pointer-events-none"
           style={{
-            top: `calc(11px + (100% - 22px) * ${progress})`,
+            height: 'calc(100% - 22px)',
+            transform: 'translateX(-50%) scaleY(0)',
+            backgroundColor: 'var(--wf-text)',
+            opacity: 0.42,
+          }}
+        />
+        <span
+          ref={movingDotRef}
+          aria-hidden="true"
+          className="absolute left-[4px] top-0 w-2 h-2 rounded-full will-change-transform pointer-events-none z-10"
+          style={{
+            transform: `translate3d(-50%, ${RAIL_TOP}px, 0) translateY(-50%)`,
             backgroundColor: 'var(--wf-text)',
             boxShadow: '0 0 0 3px var(--wf-bg)',
           }}
@@ -243,8 +260,9 @@ const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenPr
             <div className="relative">
               <span
                 aria-hidden="true"
-                className="absolute left-[-20px] sm:left-[-24px] -translate-x-1/2 top-[11px] -translate-y-1/2 w-[6px] h-[6px] rounded-full border z-[5]"
+                className="absolute left-[-24px] top-[11px] w-1.5 h-1.5 rounded-full border z-[5] pointer-events-none"
                 style={{
+                  transform: 'translate(-50%, -50%)',
                   backgroundColor: 'var(--wf-bg)',
                   borderColor: 'var(--wf-border-strong)',
                 }}

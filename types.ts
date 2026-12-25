@@ -6,9 +6,10 @@ export interface GeoLocation {
 export type ContentBlock =
   | { id: string; type: 'text'; content: string }
   | { id: string; type: 'image'; url: string; caption?: string };
-
+  | { id: string; type: 'video'; url: string; caption?: string };
+  
 export interface GuideEntry {
-  id: number;
+  id: string | number;
   name: string;
   mapLink: string;
   guideRating: number;
