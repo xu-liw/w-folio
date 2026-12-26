@@ -276,7 +276,18 @@ export function App() {
   }, [guideEntries]);
 
   useEffect(() => {
-    if (!isLoading) return;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    if (!isLoading) {
+      const resetScroll = () => {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+      };
+      resetScroll();
+      const raf = window.requestAnimationFrame(resetScroll);
+      return () => window.cancelAnimationFrame(raf);
+    }
     const fadeTimer = window.setTimeout(() => setLoaderFading(true), 2200);
     const doneTimer = window.setTimeout(() => setIsLoading(false), 2800);
     return () => {
@@ -382,20 +393,23 @@ export function App() {
     }
   }, []);
 
-  const handleOpenEntry = useCallback((entry: any) => {
-    setMenuOpen(false);
-    setSelectedProjectId(null);
-    setViewingEntry(entry);
+  const handleOpenEntry = useCallback(
+    (entry: any) => {
+      setMenuOpen(false);
+      setSelectedProjectId(null);
+      setViewingEntry(entry);
 
-    const entryId = entry?.id !== undefined ? String(entry.id) : null;
-    if (entryId) {
-      const nextUrl = buildRouteUrl(activeTab, null, entryId);
-      if (nextUrl !== window.location.href) {
-        window.history.pushState({ tab: activeTab, entryId }, '', nextUrl);
-        pushedModalRef.current = true;
+      const entryId = entry?.id !== undefined ? String(entry.id) : null;
+      if (entryId) {
+        const nextUrl = buildRouteUrl(activeTab, null, entryId);
+        if (nextUrl !== window.location.href) {
+          window.history.pushState({ tab: activeTab, entryId }, '', nextUrl);
+          pushedModalRef.current = true;
+        }
       }
-    }
-  }, [activeTab]);
+    },
+    [activeTab]
+  );
 
   const handleCloseEntry = useCallback(() => {
     document.body.style.overflow = '';
@@ -451,15 +465,15 @@ export function App() {
 
       {isLoading && (
         <div
-          className={`fixed inset-0 z-[120] bg-[#000046] flex flex-col items-center justify-center transition-opacity duration-600 ${
+          className={`fixed inset-0 z-[120] flex flex-col items-center justify-center transition-opacity duration-[600ms] ${
             loaderFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
           style={{
-            backgroundImage:
-              'radial-gradient(circle at 50% 42%, rgba(255,255,255,0.08) 0%, rgba(0,0,70,0) 62%)',
+            backgroundColor: 'var(--wf-bg)',
+            color: 'var(--wf-text)',
           }}
         >
-          <div className="wf-loader-spin text-white">
+          <div className="wf-loader-spin">
             <BegoniaIcon className="w-10 h-10" />
           </div>
         </div>
