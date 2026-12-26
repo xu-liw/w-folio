@@ -138,14 +138,8 @@ interface RevealSectionProps {
   onOpenProject?: (projectId: string) => void;
 }
 
-const RAIL_TOP = 11;
-const RAIL_BOTTOM = 11;
-
 const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenProject }) => {
   const sectionRef = useRef<HTMLElement>(null);
-  const railRef = useRef<HTMLDivElement>(null);
-  const progressLineRef = useRef<HTMLSpanElement>(null);
-  const movingDotRef = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -164,43 +158,6 @@ const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenPr
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    let rafId = 0;
-
-    const updateRail = () => {
-      rafId = 0;
-      const rail = railRef.current;
-      if (!rail) return;
-      const rect = rail.getBoundingClientRect();
-      const trackLength = Math.max(rect.height - RAIL_TOP - RAIL_BOTTOM, 1);
-      const anchor = window.innerHeight * 0.6;
-      const raw = (anchor - (rect.top + RAIL_TOP)) / trackLength;
-      const progress = Math.max(0, Math.min(1, raw));
-
-      if (progressLineRef.current) {
-        progressLineRef.current.style.transform = `translateX(-50%) scaleY(${progress})`;
-      }
-      if (movingDotRef.current) {
-        const y = RAIL_TOP + trackLength * progress;
-        movingDotRef.current.style.transform = `translate3d(-50%, ${y}px, 0) translateY(-50%)`;
-      }
-    };
-
-    const scheduleUpdate = () => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(updateRail);
-    };
-
-    updateRail();
-    document.addEventListener('scroll', scheduleUpdate, { passive: true, capture: true });
-    window.addEventListener('resize', scheduleUpdate, { passive: true });
-    return () => {
-      document.removeEventListener('scroll', scheduleUpdate, true);
-      window.removeEventListener('resize', scheduleUpdate);
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, []);
-
   let itemCounter = 0;
 
   return (
@@ -208,7 +165,7 @@ const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenPr
       ref={sectionRef}
       className={`mt-14 sm:mt-16 wf-reveal-block ${visible ? 'is-visible' : ''}`}
     >
-      <div className="pb-3 mb-7 relative">
+      <div className="pb-3 mb-5 relative">
         <h2
           className="font-serif text-sm sm:text-[15px] tracking-[0.14em] uppercase"
           style={{ color: 'var(--wf-text)' }}
@@ -221,126 +178,104 @@ const TimelineSection: React.FC<RevealSectionProps> = ({ title, groups, onOpenPr
         />
       </div>
 
-      <div ref={railRef} className="relative pl-7 space-y-8 sm:space-y-9">
-        <span
-          aria-hidden="true"
-          className="absolute left-[4px] top-[11px] bottom-[11px] w-px pointer-events-none"
-          style={{
-            transform: 'translateX(-50%)',
-            backgroundColor: 'var(--wf-border)',
-          }}
-        />
-        <span
-          ref={progressLineRef}
-          aria-hidden="true"
-          className="absolute left-[4px] top-[11px] w-px origin-top will-change-transform pointer-events-none"
-          style={{
-            height: 'calc(100% - 22px)',
-            transform: 'translateX(-50%) scaleY(0)',
-            backgroundColor: 'var(--wf-text)',
-            opacity: 0.42,
-          }}
-        />
-        <span
-          ref={movingDotRef}
-          aria-hidden="true"
-          className="absolute left-[4px] top-0 w-2 h-2 rounded-full will-change-transform pointer-events-none z-10"
-          style={{
-            transform: `translate3d(-50%, ${RAIL_TOP}px, 0) translateY(-50%)`,
-            backgroundColor: 'var(--wf-text)',
-            boxShadow: '0 0 0 3px var(--wf-bg)',
-          }}
-        />
-
-        {groups.map((group) => (
-          <div
-            key={group.year}
-            className="grid grid-cols-1 sm:grid-cols-[3.75rem_1fr] gap-y-2 sm:gap-x-5 items-baseline"
-          >
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute left-[-24px] top-[11px] w-1.5 h-1.5 rounded-full border z-[5] pointer-events-none"
-                style={{
-                  transform: 'translate(-50%, -50%)',
-                  backgroundColor: 'var(--wf-bg)',
-                  borderColor: 'var(--wf-border-strong)',
-                }}
-              />
+      <div className="wf-timeline-list space-y-6 sm:space-y-7">
+        {groups.map((group) => {
+          const yearDelay = itemCounter * 60;
+          return (
+            <div
+              key={group.year}
+              className="grid grid-cols-1 sm:grid-cols-[4rem_1fr] gap-y-2 sm:gap-x-6 items-baseline"
+            >
               <span
                 className="block text-xs leading-[22px] tracking-[0.1em] tabular-nums wf-fade-up"
                 style={{
                   color: 'var(--wf-text-muted)',
-                  transitionDelay: `${itemCounter * 60}ms`,
+                  transitionDelay: `${yearDelay}ms`,
                 }}
               >
                 {group.year}
               </span>
-            </div>
 
-            <div className="space-y-4 sm:space-y-5">
-              {group.items.map((item) => {
-                const delay = itemCounter * 60;
-                itemCounter += 1;
-                const isClickable = Boolean(item.projectId && onOpenProject);
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const delay = itemCounter * 60;
+                  itemCounter += 1;
+                  const isClickable = Boolean(item.projectId && onOpenProject);
 
-                if (isClickable) {
                   return (
-                    <button
+                    <div
                       key={`${group.year}-${item.zh}`}
-                      type="button"
-                      onClick={() => onOpenProject?.(item.projectId!)}
-                      className="wf-fade-up group block text-left w-full focus:outline-none"
+                      className="wf-fade-up"
                       style={{ transitionDelay: `${delay}ms` }}
                     >
-                      <p
-                        className="font-serif text-[15px] sm:text-base leading-relaxed group-hover:opacity-75 transition-opacity"
-                        style={{ color: 'var(--wf-text)' }}
-                      >
-                        <span className="underline decoration-transparent group-hover:decoration-current underline-offset-4 transition-colors duration-200">
-                          {item.zh}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="ml-1 text-xs opacity-45 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-200 inline-block whitespace-nowrap"
+                      {isClickable ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenProject?.(item.projectId!)}
+                          className="wf-timeline-item group/item relative block text-left w-full pb-3.5 pt-0.5 focus:outline-none"
                         >
-                          ↗
-                        </span>
-                      </p>
-                      <p
-                        className="text-xs sm:text-[13px] leading-relaxed mt-0.5 group-hover:opacity-80 transition-opacity"
-                        style={{ color: 'var(--wf-text-muted)' }}
-                      >
-                        {item.en}
-                      </p>
-                    </button>
+                          <p
+                            className="font-serif text-[15px] sm:text-base leading-relaxed"
+                            style={{ color: 'var(--wf-text)' }}
+                          >
+                            <span>{item.zh}</span>
+                            <span
+                              aria-hidden="true"
+                              className="ml-1.5 text-xs opacity-45 group-hover/item:opacity-100 group-hover/item:translate-x-0.5 group-hover/item:-translate-y-0.5 transition-all duration-200 inline-block whitespace-nowrap"
+                            >
+                              ↗
+                            </span>
+                          </p>
+                          <p
+                            className="text-xs sm:text-[13px] leading-relaxed mt-0.5"
+                            style={{ color: 'var(--wf-text-muted)' }}
+                          >
+                            {item.en}
+                          </p>
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none block absolute bottom-0 inset-x-0 h-px"
+                            style={{ backgroundColor: 'var(--wf-border)' }}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="wf-row-accent pointer-events-none block absolute bottom-0 inset-x-0 h-px origin-left"
+                            style={{ backgroundColor: 'var(--wf-text)' }}
+                          />
+                        </button>
+                      ) : (
+                        <div className="wf-timeline-item group/item relative pb-3.5 pt-0.5">
+                          <p
+                            className="font-serif text-[15px] sm:text-base leading-relaxed"
+                            style={{ color: 'var(--wf-text)' }}
+                          >
+                            {item.zh}
+                          </p>
+                          <p
+                            className="text-xs sm:text-[13px] leading-relaxed mt-0.5"
+                            style={{ color: 'var(--wf-text-muted)' }}
+                          >
+                            {item.en}
+                          </p>
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none block absolute bottom-0 inset-x-0 h-px"
+                            style={{ backgroundColor: 'var(--wf-border)' }}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="wf-row-accent pointer-events-none block absolute bottom-0 inset-x-0 h-px origin-left"
+                            style={{ backgroundColor: 'var(--wf-text)' }}
+                          />
+                        </div>
+                      )}
+                    </div>
                   );
-                }
-
-                return (
-                  <div
-                    key={`${group.year}-${item.zh}`}
-                    className="wf-fade-up"
-                    style={{ transitionDelay: `${delay}ms` }}
-                  >
-                    <p
-                      className="font-serif text-[15px] sm:text-base leading-relaxed"
-                      style={{ color: 'var(--wf-text)' }}
-                    >
-                      {item.zh}
-                    </p>
-                    <p
-                      className="text-xs sm:text-[13px] leading-relaxed mt-0.5"
-                      style={{ color: 'var(--wf-text-muted)' }}
-                    >
-                      {item.en}
-                    </p>
-                  </div>
-                );
-              })}
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -428,11 +363,29 @@ export const AboutPage: React.FC<AboutPageProps> = ({
           transform: translateY(0);
           filter: blur(0);
         }
+        .wf-timeline-item {
+          transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .wf-row-accent {
+          transform: scaleX(0);
+          opacity: 0.45;
+          transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .wf-timeline-list:has(.wf-timeline-item:hover) .wf-timeline-item:not(:hover) {
+            opacity: 0.38;
+          }
+          .wf-timeline-item:hover .wf-row-accent {
+            transform: scaleX(1);
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
           .wf-hero-fade,
           .wf-mask-rise,
           .wf-hairline,
-          .wf-fade-up {
+          .wf-fade-up,
+          .wf-timeline-item,
+          .wf-row-accent {
             transition: none !important;
             transform: none !important;
             filter: none !important;

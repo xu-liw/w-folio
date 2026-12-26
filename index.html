@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>w. folio</title>
+    <meta name="description" content="w. folio — LIWEI 的作品集、食記、景點與生活隨筆。" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://xu-liw.github.io/w-folio/" />
+    <meta property="og:site_name" content="w. folio" />
+    <meta property="og:title" content="w. folio" />
+    <meta property="og:description" content="LIWEI 的作品集、食記、景點與生活隨筆。" />
+    <meta property="og:image" content="https://xu-liw.github.io/w-folio/images/og-cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="w. folio" />
+    <meta name="twitter:description" content="LIWEI 的作品集、食記、景點與生活隨筆。" />
+    <meta name="twitter:image" content="https://xu-liw.github.io/w-folio/images/og-cover.jpg" />
 
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000053'%3E%3Ccircle cx='12' cy='12' r='2.5' /%3E%3Cpath d='M12 2C9.5 2 7.5 4 7.5 6.5C7.5 8.5 8.8 10.2 10.5 10.8C10.9 10.9 11.5 11 12 11C12.5 11 13.1 10.9 13.5 10.8C15.2 10.2 16.5 8.5 16.5 6.5C16.5 4 14.5 2 12 2Z' /%3E%3Cpath d='M12 22C14.5 22 16.5 20 16.5 17.5C16.5 15.5 15.2 13.8 13.5 13.2C13.1 13.1 12.5 13 12 13C11.5 13 10.9 13.1 10.5 13.2C8.8 13.8 7.5 15.5 7.5 17.5C7.5 20 9.5 22 12 22Z' /%3E%3Cpath d='M2 12C2 14.5 4 16.5 6.5 16.5C8.5 16.5 10.2 15.2 10.8 13.5C10.9 13.1 11 12.5 11 12C11 11.5 10.9 10.9 10.8 10.5C10.2 8.8 8.5 7.5 6.5 7.5C4 7.5 2 9.5 2 12Z' /%3E%3Cpath d='M22 12C22 9.5 20 7.5 17.5 7.5C15.5 7.5 13.8 8.8 13.2 10.5C13.1 10.9 11.5 11 13 12C13 12.5 13.1 13.1 13.2 13.5C13.8 15.2 15.5 16.5 17.5 16.5C20 16.5 22 14.5 22 12Z' /%3E%3C/svg%3E">
     <link rel="mask-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='12' r='2.5' /%3E%3Cpath d='M12 2C9.5 2 7.5 4 7.5 6.5C7.5 8.5 8.8 10.2 10.5 10.8C10.9 10.9 11.5 11 12 11C12.5 11 13.1 10.9 13.5 10.8C15.2 10.2 16.5 8.5 16.5 6.5C16.5 4 14.5 2 12 2Z' /%3E%3Cpath d='M12 22C14.5 22 16.5 20 16.5 17.5C16.5 15.5 15.2 13.8 13.5 13.2C13.1 13.1 12.5 13 12 13C11.5 13 10.9 13.1 10.5 13.2C8.8 13.8 7.5 15.5 7.5 17.5C7.5 20 9.5 22 12 22Z' /%3E%3Cpath d='M2 12C2 14.5 4 16.5 6.5 16.5C8.5 16.5 10.2 15.2 10.8 13.5C10.9 13.1 11 12.5 11 12C11 11.5 10.9 10.9 10.8 10.5C10.2 8.8 8.5 7.5 6.5 7.5C4 7.5 2 9.5 2 12Z' /%3E%3Cpath d='M22 12C22 9.5 20 7.5 17.5 7.5C15.5 7.5 13.8 8.8 13.2 10.5C13.1 10.9 13 11.5 13 12C13 12.5 13.1 13.1 13.2 13.5C13.8 15.2 15.5 16.5 17.5 16.5C20 16.5 22 14.5 22 12Z' /%3E%3C/svg%3E" color="#000053">
@@ -11,18 +26,38 @@
 
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#000053">
+    <meta name="theme-color" content="#f8f8f6">
 
     <script>
       (function () {
+        function syncThemeColor(theme) {
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (!meta) {
+            meta = document.createElement('meta');
+            meta.setAttribute('name', 'theme-color');
+            document.head.appendChild(meta);
+          }
+          meta.setAttribute('content', theme === 'dark' ? '#000046' : '#f8f8f6');
+        }
+
         try {
           var saved = localStorage.getItem('wfolio_theme');
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
           document.documentElement.setAttribute('data-theme', theme);
+          syncThemeColor(theme);
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'light');
+          syncThemeColor('light');
         }
+
+        var observer = new MutationObserver(function () {
+          syncThemeColor(document.documentElement.getAttribute('data-theme'));
+        });
+        observer.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme'],
+        });
       })();
     </script>
 

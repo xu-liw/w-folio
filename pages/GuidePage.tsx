@@ -1,4 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import WorksSphere from '../components/WorksSphere';
+import GuideMap, { GuideMapItem } from '../components/GuideMap';
 import { BegoniaIcon, MagnifyingGlassIcon } from '../components/Icons';
 
 export type GuideFilterType = 'all' | 'food' | 'places' | 'journal';
@@ -93,6 +95,16 @@ const getCuisine = (entry: any): string => String(entry.cuisine || '').trim();
 const getDiningType = (entry: any): string =>
   String(entry.diningType || entry.mealType || '').trim();
 
+const getCardMeta = (entry: any): string => {
+  const country = getCountry(entry);
+  const cat = normalizeCategory(entry);
+  const detail =
+    cat === 'food'
+      ? getDiningType(entry) || getCuisine(entry)
+      : String(entry.city || '').trim();
+  return [country, detail].filter(Boolean).join(' · ');
+};
+
 export const GuidePage: React.FC<GuidePageProps> = ({
   entries,
   getAssetUrl,
@@ -100,6 +112,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
   initialFilter = 'all',
   footer,
 }) => {
+  const [viewMode, setViewMode] = useState<'space' | 'index' | 'map'>('index');
   const [activeFilter, setActiveFilter] = useState<GuideFilterType>(initialFilter);
   const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const [selectedCuisine, setSelectedCuisine] = useState<string>('all');
@@ -113,6 +126,14 @@ export const GuidePage: React.FC<GuidePageProps> = ({
 
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [indicatorStyle, setIndicatorStyle] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const viewGroupRef = useRef<HTMLDivElement>(null);
+  const viewRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [viewIndicator, setViewIndicator] = useState<{ left: number; width: number; ready: boolean }>({
     left: 0,
     width: 0,
     ready: false,
@@ -351,7 +372,76 @@ export const GuidePage: React.FC<GuidePageProps> = ({
     userCoords,
   ]);
 
-  const gridAnimationKey = `${activeFilter}|${selectedCountry}|${selectedCuisine}|${selectedDiningType}|${sortMode}|${searchQuery.trim()}`;
+  useLayoutEffect(() => {
+    const updateViewIndicator = () => {
+      const container = viewGroupRef.current;
+      const activeBtn = viewRefs.current[viewMode];
+      if (!container || !activeBtn) return;
+      const cRect = container.getBoundingClientRect();
+      const bRect = activeBtn.getBoundingClientRect();
+      setViewIndicator({
+        left: bRect.left - cRect.left,
+        width: bRect.width,
+        ready: true,
+      });
+    };
+
+    const raf = requestAnimationFrame(updateViewIndicator);
+    window.addEventListener('resize', updateViewIndicator);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updateViewIndicator);
+    };
+  }, [viewMode, filteredEntries.length]);
+
+  const sphereItems = useMemo(() => {
+    const items: Array<{ id: string; src: string; title: string; subtitle: string; onClick: () => void }> = [];
+    filteredEntries.forEach(({ entry }) => {
+      const title = entry.name || entry.title || '';
+      const coverRaw = entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
+      const coverSrc = coverRaw ? getAssetUrl(coverRaw) : '';
+      const real =
+        Boolean(coverSrc) && !isPlaceholderImage(coverSrc) && !failedUrls[coverSrc];
+      if (!real) return;
+      items.push({
+        id: String(entry.id || title),
+        src: coverSrc,
+        title,
+        subtitle: getCardMeta(entry),
+        onClick: () => onSelectEntry(entry),
+      });
+    });
+    return items;
+  }, [filteredEntries, getAssetUrl, failedUrls, onSelectEntry]);
+
+  const mapItems = useMemo<GuideMapItem[]>(() => {
+    const items: GuideMapItem[] = [];
+    filteredEntries.forEach(({ entry }) => {
+      const coords = getEntryCoords(entry);
+      if (!coords) return;
+      const title = entry.name || entry.title || '';
+      const coverRaw = entry.coverImage || entry.photoUrl || entry.cover || entry.image || '';
+      const coverSrc = coverRaw ? getAssetUrl(coverRaw) : '';
+      const hasRealCover =
+        Boolean(coverSrc) && !isPlaceholderImage(coverSrc) && !failedUrls[coverSrc];
+      const cat = normalizeCategory(entry);
+      items.push({
+        id: String(entry.id || title),
+        entry,
+        title,
+        meta: getCardMeta(entry),
+        category: cat === 'places' || cat === 'journal' ? cat : 'food',
+        rating: Number(entry.guideRating || entry.rating || 0),
+        coverSrc,
+        hasRealCover,
+        lat: coords.lat,
+        lng: coords.lng,
+      });
+    });
+    return items;
+  }, [filteredEntries, getAssetUrl, failedUrls]);
+
+  const gridAnimationKey = `${viewMode}|${activeFilter}|${selectedCountry}|${selectedCuisine}|${selectedDiningType}|${sortMode}|${searchQuery.trim()}`;
 
   const markLoaded = (url: string) => {
     setLoadedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
@@ -406,6 +496,14 @@ export const GuidePage: React.FC<GuidePageProps> = ({
         .wf-card-in {
           animation: wfCardIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
+        .wf-guide-card {
+          transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms ease;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .wf-guide-grid:has(.wf-guide-card:hover) .wf-guide-card:not(:hover) {
+            opacity: 0.62;
+          }
+        }
       `}</style>
 
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-10 sm:pt-14 pb-16 flex-1">
@@ -416,12 +514,116 @@ export const GuidePage: React.FC<GuidePageProps> = ({
           >
             guide
           </h1>
-          <span
-            className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap shrink-0 transition-opacity duration-200"
-            style={{ color: 'var(--wf-text-subtle)' }}
-          >
-            {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
-          </span>
+          <div className="flex items-center gap-4 shrink-0">
+            <span
+              className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap shrink-0 pb-1.5 transition-opacity duration-200"
+              style={{ color: 'var(--wf-text-subtle)' }}
+            >
+              {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
+            </span>
+            <div
+              ref={viewGroupRef}
+              className="relative flex items-center gap-3 flex-nowrap shrink-0 pb-1.5"
+            >
+              <button
+                ref={(el) => {
+                  viewRefs.current.space = el;
+                }}
+                type="button"
+                onClick={() => setViewMode('space')}
+                aria-label="Space view"
+                title="space"
+                className="p-0.5 flex items-center justify-center hover:opacity-70 focus:outline-none"
+                style={{
+                  color: viewMode === 'space' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+                }}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth={1.5}
+                  stroke="currentColor"
+                  className="w-[18px] h-[18px]"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <ellipse cx="12" cy="12" rx="4.2" ry="9" />
+                  <path d="M3 12h18" />
+                </svg>
+              </button>
+              <button
+                ref={(el) => {
+                  viewRefs.current.index = el;
+                }}
+                type="button"
+                onClick={() => setViewMode('index')}
+                aria-label="Index view"
+                title="index"
+                className="p-0.5 flex items-center justify-center hover:opacity-70 focus:outline-none"
+                style={{
+                  color: viewMode === 'index' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+                }}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth={1.5}
+                  stroke="currentColor"
+                  className="w-[18px] h-[18px]"
+                >
+                  <rect x="3.5" y="3.5" width="7" height="7" rx="1" />
+                  <rect x="13.5" y="3.5" width="7" height="7" rx="1" />
+                  <rect x="3.5" y="13.5" width="7" height="7" rx="1" />
+                  <rect x="13.5" y="13.5" width="7" height="7" rx="1" />
+                </svg>
+              </button>
+              <button
+                ref={(el) => {
+                  viewRefs.current.map = el;
+                }}
+                type="button"
+                onClick={() => setViewMode('map')}
+                aria-label="Map view"
+                title="map"
+                className="p-0.5 flex items-center justify-center hover:opacity-70 focus:outline-none"
+                style={{
+                  color: viewMode === 'map' ? 'var(--wf-text)' : 'var(--wf-text-subtle)',
+                }}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth={1.5}
+                  stroke="currentColor"
+                  className="w-[18px] h-[18px]"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+                  />
+                </svg>
+              </button>
+              {viewIndicator.ready && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 h-px transition-all duration-300 ease-out"
+                  style={{
+                    left: viewIndicator.left,
+                    width: viewIndicator.width,
+                    backgroundColor: 'var(--wf-text)',
+                  }}
+                />
+              )}
+            </div>
+          </div>
         </div>
 
         <nav
@@ -644,7 +846,37 @@ export const GuidePage: React.FC<GuidePageProps> = ({
           </div>
         </div>
 
-        {filteredEntries.length === 0 ? (
+        {viewMode === 'space' ? (
+          sphereItems.length > 0 ? (
+            <div key={gridAnimationKey} className="wf-card-in pt-2">
+              <WorksSphere items={sphereItems} />
+            </div>
+          ) : (
+            <div key={gridAnimationKey} className="py-24 text-center wf-card-in">
+              <p
+                className="text-xs tracking-[0.26em] uppercase"
+                style={{ color: 'var(--wf-text-subtle)' }}
+              >
+                COMING SOON
+              </p>
+            </div>
+          )
+        ) : viewMode === 'map' ? (
+          mapItems.length > 0 ? (
+            <div key={gridAnimationKey} className="wf-card-in pt-2">
+              <GuideMap items={mapItems} onSelectEntry={onSelectEntry} />
+            </div>
+          ) : (
+            <div key={gridAnimationKey} className="py-24 text-center wf-card-in">
+              <p
+                className="text-xs tracking-[0.26em] uppercase"
+                style={{ color: 'var(--wf-text-subtle)' }}
+              >
+                COMING SOON
+              </p>
+            </div>
+          )
+        ) : filteredEntries.length === 0 ? (
           <div className="py-24 text-center wf-card-in">
             <p
               className="text-xs tracking-[0.26em] uppercase"
@@ -656,7 +888,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
         ) : (
           <div
             key={gridAnimationKey}
-            className="grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-10 md:gap-x-8 md:gap-y-12 pt-2"
+            className="wf-guide-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-10 md:gap-x-8 md:gap-y-12 pt-2"
           >
             {filteredEntries.map(({ entry, distanceKm }, index) => {
               const title = entry.name || entry.title || '';
@@ -666,70 +898,79 @@ export const GuidePage: React.FC<GuidePageProps> = ({
               const real =
                 Boolean(coverSrc) && !isPlaceholderImage(coverSrc) && !failedUrls[coverSrc];
               const isLoaded = coverSrc ? !!loadedUrls[coverSrc] : false;
+              const metaText = getCardMeta(entry);
 
               return (
-                <button
+                <div
                   key={entry.id || title}
-                  type="button"
-                  onClick={() => onSelectEntry(entry)}
                   style={{ animationDelay: `${Math.min(index * 35, 245)}ms` }}
-                  className="wf-card-in text-left group focus:outline-none min-w-0 transition-transform duration-200 active:scale-[0.98]"
+                  className="wf-card-in min-w-0"
                 >
-                  <div
-                    className="relative w-full aspect-[4/3] overflow-hidden mb-2 select-none"
-                    style={{ backgroundColor: 'var(--wf-surface)' }}
+                  <button
+                    type="button"
+                    onClick={() => onSelectEntry(entry)}
+                    className="wf-guide-card w-full text-left group focus:outline-none min-w-0 active:scale-[0.98]"
                   >
-                    {real ? (
-                      <img
-                        src={coverSrc}
-                        alt={title}
-                        draggable={false}
-                        onLoad={() => markLoaded(coverSrc)}
-                        onError={() => markFailed(coverSrc)}
-                        onContextMenu={(e) => e.preventDefault()}
-                        onDragStart={(e) => e.preventDefault()}
-                        className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.03] select-none ${
-                          isLoaded ? 'opacity-100' : 'opacity-0'
-                        }`}
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#000053] to-[#111168] flex items-center justify-center">
-                        <span className="text-[9px] sm:text-[10px] tracking-[0.18em] uppercase text-white/75 text-center px-1">
-                          COMING SOON
-                        </span>
-                      </div>
-                    )}
-
-                    {sortMode === 'nearest' && distanceKm !== null && (
-                      <span className="absolute bottom-1.5 right-1.5 bg-[#000053]/80 backdrop-blur-sm text-white text-[9px] sm:text-[10px] tracking-[0.04em] px-1.5 py-0.5">
-                        {formatDistance(distanceKm)}
-                      </span>
-                    )}
-                  </div>
-
-                  <p
-                    className="font-serif text-[12px] sm:text-sm md:text-[15px] truncate leading-snug group-hover:opacity-75 transition-opacity"
-                    style={{ color: 'var(--wf-text)' }}
-                  >
-                    {title}
-                  </p>
-
-                  <div className="flex items-center justify-between gap-1 mt-0.5 min-w-0">
-                    <span
-                      className="text-[10px] sm:text-[11px] truncate"
-                      style={{ color: 'var(--wf-text-subtle)' }}
+                    <div
+                      className="relative w-full aspect-[4/3] overflow-hidden mb-2 select-none"
+                      style={{ backgroundColor: 'var(--wf-surface)' }}
                     >
-                      {entry.country || ''}
-                    </span>
-                    {rating > 0 && (
-                      <span className="hidden sm:inline-flex items-center gap-0.5 shrink-0">
-                        {Array.from({ length: rating }).map((_, i) => (
-                          <BegoniaIcon key={i} className="w-2.5 h-2.5 text-[#C5A059]" />
-                        ))}
+                      {real ? (
+                        <img
+                          src={coverSrc}
+                          alt={title}
+                          draggable={false}
+                          onLoad={() => markLoaded(coverSrc)}
+                          onError={() => markFailed(coverSrc)}
+                          onContextMenu={(e) => e.preventDefault()}
+                          onDragStart={(e) => e.preventDefault()}
+                          className={`w-full h-full object-cover saturate-[0.94] group-hover:saturate-100 transition-all duration-500 group-hover:scale-[1.03] select-none ${
+                            isLoaded ? 'opacity-100' : 'opacity-0'
+                          }`}
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-[#000053] to-[#111168] flex items-center justify-center">
+                          <span className="text-[9px] sm:text-[10px] tracking-[0.18em] uppercase text-white/75 text-center px-1">
+                            COMING SOON
+                          </span>
+                        </div>
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-black/5"
+                      />
+
+                      {sortMode === 'nearest' && distanceKm !== null && (
+                        <span className="absolute bottom-1.5 right-1.5 bg-[#000053]/80 backdrop-blur-sm text-white text-[9px] sm:text-[10px] tracking-[0.04em] px-1.5 py-0.5">
+                          {formatDistance(distanceKm)}
+                        </span>
+                      )}
+                    </div>
+
+                    <p
+                      className="font-serif text-[12px] sm:text-sm md:text-[15px] truncate leading-snug group-hover:opacity-75 transition-opacity"
+                      style={{ color: 'var(--wf-text)' }}
+                    >
+                      {title}
+                    </p>
+
+                    <div className="flex items-center justify-between gap-1 mt-0.5 min-w-0">
+                      <span
+                        className="text-[10px] sm:text-[11px] truncate"
+                        style={{ color: 'var(--wf-text-subtle)' }}
+                      >
+                        {metaText}
                       </span>
-                    )}
-                  </div>
-                </button>
+                      {rating > 0 && (
+                        <span className="hidden sm:inline-flex items-center gap-0.5 shrink-0">
+                          {Array.from({ length: rating }).map((_, i) => (
+                            <BegoniaIcon key={i} className="w-2.5 h-2.5 text-[#C5A059]" />
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                </div>
               );
             })}
           </div>

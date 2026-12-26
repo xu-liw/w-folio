@@ -21,35 +21,7 @@ const CATEGORIES: Array<{ key: 'all' | WorkCategory; label: string }> = [
   { key: 'illustration', label: 'illustration' },
 ];
 
-const VIEW_STORAGE_KEY = 'wfolio_works_view';
-const CAT_STORAGE_KEY = 'wfolio_works_cat';
 const VISITED_STORAGE_KEY = 'wfolio_visited_works';
-
-const getInitialViewMode = (): 'space' | 'index' => {
-  try {
-    const saved = window.sessionStorage.getItem(VIEW_STORAGE_KEY);
-    if (saved === 'space' || saved === 'index') return saved;
-  } catch {
-  }
-  return 'space';
-};
-
-const getInitialCategory = (): 'all' | WorkCategory => {
-  try {
-    const saved = window.sessionStorage.getItem(CAT_STORAGE_KEY);
-    if (
-      saved === 'all' ||
-      saved === 'graphic' ||
-      saved === 'digital' ||
-      saved === 'video' ||
-      saved === 'illustration'
-    ) {
-      return saved;
-    }
-  } catch {
-  }
-  return 'all';
-};
 
 const getVisitedWorkIds = (): string[] => {
   try {
@@ -124,8 +96,8 @@ export const WorksPage: React.FC<WorksPageProps> = ({
   resetToken = 0,
   footer,
 }) => {
-  const [viewMode, setViewMode] = useState<'space' | 'index'>(getInitialViewMode);
-  const [activeCategory, setActiveCategory] = useState<'all' | WorkCategory>(getInitialCategory);
+  const [viewMode, setViewMode] = useState<'space' | 'index'>('space');
+  const [activeCategory, setActiveCategory] = useState<'all' | WorkCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [localSelectedId, setLocalSelectedId] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -192,20 +164,6 @@ export const WorksPage: React.FC<WorksPageProps> = ({
     setActiveCategory('all');
     setSearchQuery('');
   }, [resetToken]);
-
-  useEffect(() => {
-    try {
-      window.sessionStorage.setItem(VIEW_STORAGE_KEY, viewMode);
-    } catch {
-    }
-  }, [viewMode]);
-
-  useEffect(() => {
-    try {
-      window.sessionStorage.setItem(CAT_STORAGE_KEY, activeCategory);
-    } catch {
-    }
-  }, [activeCategory]);
 
   useEffect(() => {
     return () => {
