@@ -515,12 +515,6 @@ export const GuidePage: React.FC<GuidePageProps> = ({
             guide
           </h1>
           <div className="flex items-center gap-4 shrink-0">
-            <span
-              className="text-[11px] tracking-[0.14em] uppercase whitespace-nowrap shrink-0 pb-1.5 transition-opacity duration-200"
-              style={{ color: 'var(--wf-text-subtle)' }}
-            >
-              {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
-            </span>
             <div
               ref={viewGroupRef}
               className="relative flex items-center gap-3 flex-nowrap shrink-0 pb-1.5"
@@ -701,7 +695,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                   type="button"
                   onClick={() => setFilterOpen((prev) => !prev)}
                   aria-expanded={filterOpen}
-                  className="inline-flex items-center gap-1 text-[11px] tracking-[0.14em] uppercase whitespace-nowrap py-1 transition-all duration-200 hover:opacity-75 active:scale-[0.95] focus:outline-none"
+                  className="h-7 inline-flex items-center gap-1 text-[11px] leading-none tracking-[0.14em] uppercase whitespace-nowrap transition-all duration-200 hover:opacity-75 active:scale-[0.95] focus:outline-none"
                   style={{
                     color:
                       filterOpen || activeFilterCount > 0
@@ -712,7 +706,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                   <span>{activeFilterCount > 0 ? `filter (${activeFilterCount})` : 'filter'}</span>
                   <span
                     aria-hidden="true"
-                    className={`text-[9px] inline-block transition-transform duration-300 ${
+                    className={`text-[9px] leading-none inline-block transition-transform duration-300 ${
                       filterOpen ? 'rotate-180' : ''
                     }`}
                   >
@@ -721,12 +715,12 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                 </button>
               )}
 
-              <div className="relative">
+              <div className="relative h-7 flex items-center">
                 <select
                   value={sortMode}
                   onChange={(e) => handleSortChange(e.target.value as SortMode)}
                   aria-label="排序方式"
-                  className="appearance-none rounded-none bg-transparent border-0 py-1 pl-0 pr-4 text-[11px] tracking-[0.06em] transition-opacity duration-200 hover:opacity-75 focus:outline-none cursor-pointer"
+                  className="appearance-none rounded-none bg-transparent border-0 h-7 m-0 py-0 pl-0 pr-4 text-[11px] leading-[28px] tracking-[0.06em] transition-opacity duration-200 hover:opacity-75 focus:outline-none cursor-pointer"
                   style={{ color: 'var(--wf-text)' }}
                 >
                   <option value="default" style={{ color: '#000053' }}>
@@ -743,7 +737,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                   </option>
                 </select>
                 <span
-                  className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-[9px]"
+                  className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-[9px] leading-none"
                   style={{ color: 'var(--wf-text-subtle)' }}
                 >
                   ▾
