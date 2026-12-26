@@ -18,7 +18,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header
-      className="fixed top-0 inset-x-0 z-50 backdrop-blur-md border-b transition-colors duration-300"
+      className="fixed top-0 inset-x-0 z-50 border-b transition-colors duration-300"
       style={{
         backgroundColor: 'var(--wf-header-bg)',
         borderColor: 'var(--wf-border)',
